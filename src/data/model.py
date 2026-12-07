@@ -341,5 +341,21 @@ class Team:
         return "\n".join(out)
 
 
+def holiday_runs(holidays):
+    """Holidays grouped into runs: [(first, last, name, [days])].
+
+    Days with the same name and nothing but weekends between them are one run,
+    so a closure added as Dec 24 – Jan 1 reads as one line, not six.
+    """
+    runs = []
+    for x, name in sorted(holidays.items()):
+        last = runs[-1] if runs else None
+        if last and last[2] == name and all(weekend(y) for y in days(add(last[1], 1), add(x, -1))):
+            runs[-1] = (last[0], x, name, last[3] + [x])
+        else:
+            runs.append((x, x, name, [x]))
+    return runs
+
+
 def same_trip(a, b):
     return all(a.get(k) == b.get(k) for k in ("person", "code", "start", "end"))

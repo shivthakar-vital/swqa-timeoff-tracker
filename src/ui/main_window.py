@@ -299,6 +299,13 @@ class MainWindow(QMainWindow):
             self.save_cfg()
         self._write(lambda: self.sheet.save_people(people, settings, renames), note)
 
+    def set_holidays(self, days, name, on):
+        if len(days) == 1:
+            return self.set_holiday(days[0], name, on)
+        span = model.span(days[0], days[-1])
+        note = (f"Added {name}, {span} ({len(days)} workdays)." if on else f"Removed {name}, {span}.")
+        self._write(lambda: self.sheet.set_holidays(days, name, on), note)
+
     def set_holiday(self, day, name, on):
         note = (f"Added {name} on {model.short(day)}." if on else f"Removed the holiday on {model.short(day)}.")
         self._write(lambda: self.sheet.set_holiday(day, name, on), note)

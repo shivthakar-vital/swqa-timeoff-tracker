@@ -104,6 +104,23 @@ class Writes(unittest.TestCase):
         self.assertEqual(got["Platform"], ("2026-07-20", 1))     # Ava's own week, not QA's
         self.assertEqual(got["QA"], ("2026-09-10", 2))
 
+    def test_holiday_range_across_new_year(self):
+        days = list(model.days("2026-12-24", "2027-01-01"))
+        self.s.set_holidays(days, "Winter break", True)
+        h = self.s.team.holidays
+        self.assertNotIn("2026-12-26", h)                         # Saturday skipped
+        self.assertEqual(h["2026-12-29"], "Winter break")
+        self.assertEqual(h["2027-01-01"], "Winter break")          # made the 2027 tab
+        self.assertIn("2027", [t["title"] for t in self.book.sheets])
+        runs = [r for r in model.holiday_runs(h) if r[2] == "Winter break"]
+        self.assertEqual([(r[0], r[1], len(r[3])) for r in runs], [("2026-12-24", "2027-01-01", 7)])
+        # removing the run clears every day in it, and only those
+        self.s.set_holidays(runs[0][3], "Winter break", False)
+        self.assertNotIn("Winter break", self.s.team.holidays.values())
+        self.assertEqual(self.book.text("2026", 4, self.col["2026-12-29"]), "")
+        self.assertEqual(self.s.team.holidays.get("2026-12-25"), None)
+        self.assertIn("2026-08-03", self.s.team.holidays)            # others untouched
+
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [
             {"name": "Dee New", "team": "", "allowance": None, "manager": False}]

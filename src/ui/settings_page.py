@@ -79,18 +79,26 @@ class SettingsPage(Page):
         self.col.addWidget(self.team_card)
 
         # holidays
-        self.hol_card = Card("Holidays", "Every row gets an H on these days, and they never count as days off.")
+        self.hol_card = Card("Holidays", "Every row gets an H on these days, and they never count as days off. "
+                             "For a closure, pick a range: weekends in it are skipped.")
         self.hol_rows = QVBoxLayout()
         self.hol_card.body.addLayout(self.hol_rows)
         hrow = QHBoxLayout()
         self.hol_date = QDateEdit(QDate.currentDate())
-        self.hol_date.setCalendarPopup(True)
-        self.hol_date.setDisplayFormat("ddd, MMM d, yyyy")
+        self.hol_end = QDateEdit(QDate.currentDate())
+        for w in (self.hol_date, self.hol_end):
+            w.setCalendarPopup(True)
+            w.setDisplayFormat("ddd, MMM d, yyyy")
+        # moving the start drags the end along, so a one-day holiday is one pick
+        self._hol_start = self.hol_date.date()
+        self.hol_date.dateChanged.connect(self._hol_start_moved)
         self.hol_name = QLineEdit()
         self.hol_name.setPlaceholderText("Name, e.g. Family Day")
         self.hol_btn = QPushButton("Add holiday")
         self.hol_btn.clicked.connect(self._add_holiday)
         hrow.addWidget(self.hol_date)
+        hrow.addWidget(QLabel("to"))
+        hrow.addWidget(self.hol_end)
         hrow.addWidget(self.hol_name, 1)
         hrow.addWidget(self.hol_btn)
         self.hol_card.body.addLayout(hrow)
@@ -198,7 +206,8 @@ class SettingsPage(Page):
             self._rows.append(row)
         self.team_grid.setColumnStretch(0, 2)
         self.team_grid.setColumnStretch(1, 1)
-        for w in (self.save_team, self.new_name, self.new_btn, self.hol_date, self.hol_name, self.hol_btn,
+        for w in (self.save_team, self.new_name, self.new_btn, self.hol_date, self.hol_end, self.hol_name,
+                  self.hol_btn,
                   self.rules_save, self.thin, self.allow):
             w.setEnabled(manager)
 
@@ -213,19 +222,21 @@ class SettingsPage(Page):
         self.admins_note.setVisible(bool(self.admins_note.text()))
 
         clear(self.hol_rows)
-        for day, name in sorted(team.holidays.items()):
-            if day < f"{int(model.today()[:4]) - 1}-01-01":
+        for first, last, name, days in model.holiday_runs(team.holidays):
+            if last < f"{int(model.today()[:4]) - 1}-01-01":
                 continue
             row = QHBoxLayout()
-            d = QLabel(model.short(day) + f", {day[:4]}")
+            when = (model.short(first) + f", {first[:4]}" if first == last else
+                    f"{model.span(first, last)}, {last[:4]}")
+            d = QLabel(when)
             d.setStyleSheet("font-weight:600;")
-            d.setMinimumWidth(150)
+            d.setMinimumWidth(190)
             row.addWidget(d)
-            row.addWidget(QLabel(name), 1)
+            row.addWidget(QLabel(name + (f"  ·  {len(days)} workdays" if len(days) > 1 else "")), 1)
             rm = QPushButton("Remove")
             rm.setObjectName("link")
             rm.setEnabled(manager)
-            rm.clicked.connect(lambda _, x=day: win.set_holiday(x, "", False))
+            rm.clicked.connect(lambda _, x=days, n=name: win.set_holidays(x, n, False))
             row.addWidget(rm)
             self.hol_rows.addLayout(row)
         if not team.holidays:
@@ -285,13 +296,25 @@ class SettingsPage(Page):
         self.new_name.clear()
         self.win.save_people(people, renames=renames, note=f"Added {name}.")
 
+    def _hol_start_moved(self, new):
+        if self.hol_end.date() == self._hol_start or self.hol_end.date() < new:
+            self.hol_end.setDate(new)
+        self._hol_start = new
+
     def _add_holiday(self):
-        d = self.hol_date.date()
-        day = f"{d.year():04d}-{d.month():02d}-{d.day():02d}"
-        if model.weekend(day):
-            self.win.toast.show_message("That's a weekend. Holidays go on workdays.")
+        iso = lambda d: f"{d.year():04d}-{d.month():02d}-{d.day():02d}"
+        first, last = iso(self.hol_date.date()), iso(self.hol_end.date())
+        if last < first:
+            self.win.toast.show_message("The end is before the start.")
             return
-        self.win.set_holiday(day, self.hol_name.text().strip() or "Holiday", True)
+        days = [x for x in model.days(first, last) if not model.weekend(x)]
+        if not days:
+            self.win.toast.show_message("That's all weekend. Holidays go on workdays.")
+            return
+        if len(days) > 40:
+            self.win.toast.show_message("That's more than 40 workdays. Check the dates.")
+            return
+        self.win.set_holidays(days, self.hol_name.text().strip() or "Holiday", True)
         self.hol_name.clear()
 
     def _save_admins(self):

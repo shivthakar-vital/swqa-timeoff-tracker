@@ -534,17 +534,31 @@ class Sheet:
         self.has_settings = True
 
     def set_holiday(self, day, name, on):
+        return self.set_holidays([day], name, on)
+
+    def set_holidays(self, days, name, on):
+        """Add (on) or remove holidays on several days at once, e.g. a winter closure.
+
+        Weekends are skipped: they're never workdays, so a holiday there means nothing.
+        A range that runs into a year with no tab yet makes that tab first.
+        """
+        days = sorted({x for x in days if not model.weekend(x)})
         self.load()
-        team = self.team
         if on:
-            team.holidays[day] = name or "Holiday"
-            if not tab_for(self.tabs, day):
-                self.add_year(int(day[:4]))
+            missing = sorted({int(x[:4]) for x in days if not tab_for(self.tabs, x)})
+            for year in missing:
+                self.add_year(year)
+            if missing:
                 self.load()
-                team.holidays[day] = name or "Holiday"
-        else:
-            team.holidays.pop(day, None)
-        self._apply(plan_holiday(self.tabs, day, on))
+        team = self.team
+        writes = []
+        for x in days:
+            if on:
+                team.holidays[x] = name or "Holiday"
+            else:
+                team.holidays.pop(x, None)
+            writes += plan_holiday(self.tabs, x, on)
+        self._apply(writes)
         self.save_settings(team)
         return self.load()
 
