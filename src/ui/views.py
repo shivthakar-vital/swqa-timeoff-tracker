@@ -338,7 +338,11 @@ class Gantt(QWidget):
 
 
 class MonthGrid(QWidget):
-    """A month, Monday first, with a chip for each person out each day."""
+    """A month, Monday first, with a chip for each person out each day.
+
+    With `week` set it shows just that week (Monday to Sunday), tall enough for
+    everyone's full name and what kind of day off it is.
+    """
 
     edit_trip = pyqtSignal(dict)
     new_trip  = pyqtSignal(str)                    # date
@@ -351,11 +355,15 @@ class MonthGrid(QWidget):
         self.setMinimumHeight(560)
         self._chips = []
 
-    def set_data(self, team, first, names, colours):
+    def set_data(self, team, first, names, colours, week=None):
         self.team, self.first, self.names, self.colours = team, first, names, colours
+        self.week = week                                # a Monday, or None for the whole month
+        self.setMinimumHeight(420 if week else 560)
         self.update()
 
     def _weeks(self):
+        if getattr(self, "week", None):
+            return self.week, model.add(self.week, 6), 1
         f = model.d(self.first)
         start = model.add(self.first, -f.weekday())
         last = model.iso(model.date(f.year + (f.month == 12), f.month % 12 + 1, 1))
@@ -385,7 +393,7 @@ class MonthGrid(QWidget):
         self._chips = []
         for i, x in enumerate(model.days(start, end)):
             r = self.cell_rect(i, weeks)
-            other = model.d(x).month != month
+            other = model.d(x).month != month and not getattr(self, "week", None)
             bg = HOLIDAY_BG if x in self.team.holidays else SHADE if model.weekend(x) else CARD
             p.fillRect(r, _c(bg))
             p.setBrush(Qt.NoBrush)
@@ -415,10 +423,15 @@ class MonthGrid(QWidget):
             trips = sorted(ix.get(x, []), key=lambda t: t["person"])
             y = r.top() + 26
             room = max(1, int((r.height() - 30) // (self.CHIP_H + 3)))
-            shown = trips[:min(self.MAX_CHIPS, room if len(trips) <= room else room - 1)]
+            week = getattr(self, "week", None)
+            most = room if week else self.MAX_CHIPS
+            shown = trips[:min(most, room if len(trips) <= room else room - 1)]
             for t in shown:
                 chip = QRectF(r.left() + 4, y, r.width() - 8, self.CHIP_H)
-                first = t["person"].split()[0] + (" ½" if t.get("half") else "")
+                if week:      # room for the full name and the kind
+                    first = f"{t['person']} · {KINDS[t['code']]['label']}" + (" ½" if t.get("half") else "")
+                else:
+                    first = t["person"].split()[0] + (" ½" if t.get("half") else "")
                 p.save()
                 if other:
                     p.setOpacity(0.5)

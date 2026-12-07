@@ -10,8 +10,7 @@ from app_info import APP_TITLE, APP_VERSION
 from ui.common import Card, asset, small
 from ui.theme import INK, MUTED, SIDEBAR_MUTED, SUBTLE
 
-NAV = [("timeline", "▤", "Timeline"), ("calendar", "▦", "Calendar"), ("year", "◫", "Year"),
-       ("mine", "◉", "My time off")]
+NAV = [("timeline", "▤", "Timeline"), ("calendar", "▦", "Calendar"), ("mine", "◉", "My time off")]
 
 
 class Sidebar(QFrame):

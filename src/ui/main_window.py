@@ -18,14 +18,14 @@ from data import config, model, sheet
 from ui import updates as ota
 from ui.common import Task
 from ui.dialogs import SetupDialog, TripDialog
-from ui.pages import CalendarPage, MinePage, TimelinePage, YearPage
+from ui.pages import CalendarPage, MinePage, TimelinePage
 from ui.settings_page import SettingsPage
 from ui.theme import person_color
 from ui.widgets import Sidebar, Toast
 
 
 class MainWindow(QMainWindow):
-    PAGES = ["timeline", "calendar", "year", "mine", "settings"]
+    PAGES = ["timeline", "calendar", "mine", "settings"]
 
     def __init__(self):
         super().__init__()
@@ -86,7 +86,7 @@ class MainWindow(QMainWindow):
         col.addWidget(self.stack)
         row.addWidget(self.content, 1)
         self.pages = {"timeline": TimelinePage(self), "calendar": CalendarPage(self),
-                      "year": YearPage(self), "mine": MinePage(self),
+                      "mine": MinePage(self),
                       "settings": SettingsPage(self)}
         for key in self.PAGES:
             self.stack.addWidget(self.pages[key])
@@ -106,8 +106,8 @@ class MainWindow(QMainWindow):
             self.save_cfg()
 
     def open_month(self, first):
-        self.pages["calendar"].first = first
         self.show_page("calendar")
+        self.pages["calendar"].open_month(first)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

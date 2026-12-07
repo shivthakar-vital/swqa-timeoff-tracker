@@ -1,12 +1,12 @@
 """
-The pages: Timeline (with the year's stats), Calendar, Year and My time off.
+The pages: Timeline (with the year's stats), Calendar (week, month, year, list) and My time off.
 
 Every page gets `refresh()` when the sheet reloads or the page is shown, and
 reads what it needs from the window: `win.team`, `win.me`, `win.colours`.
 """
 
 from PyQt5.QtWidgets import (
-    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QStackedWidget,
     QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 from PyQt5.QtCore import Qt
 
@@ -214,73 +214,175 @@ def legend():
 
 # ── calendar ──────────────────────────────────────────────────────────────────
 
+CAL_VIEWS = [("week", "Week"), ("month", "Month"), ("year", "Year"), ("list", "List")]
+CAL_SUBS = {
+    "week": "One week, everyone's name and what kind of day off. Click a day to add time off.",
+    "month": "A month at a glance. Click a day to add time off; click a name to see or change it.",
+    "year": "Darker days have more people out. Amber and red mean the crew is thin. Click a month to open it.",
+    "list": "Everyone's time off this month, in order.",
+}
+
+
 class CalendarPage(Page):
+    """Week, month, year and a list, one switch apart.
+
+    All four look at the same day (`anchor`), so going from a week to its month
+    to its year keeps your place.
+    """
+
     def __init__(self, win):
         super().__init__(win, "Calendar")
+        self.teams = self.team_filter()
+        self.header.right.addWidget(self.teams)
         self.header.right.addWidget(self.add_button())
-        self.header.set_sub("A month at a glance. Click a day to add time off; click a name to see or change it.")
-        self.first = first_of(model.today())
+        self.view = win.cfg.get("cal_view", "month")
+        self.view = self.view if self.view in dict(CAL_VIEWS) else "month"
+        self.anchor = model.today()
+
         bar = QHBoxLayout()
-        nav, self.label = nav_buttons(lambda: self.move(-1), lambda: self.show_month(first_of(model.today())),
-                                      lambda: self.move(1))
+        nav, self.label = nav_buttons(lambda: self.move(-1), self.go_today, lambda: self.move(1))
         bar.addLayout(nav)
         bar.addStretch(1)
-        self.teams = self.team_filter()
-        bar.addWidget(self.teams)
+        self.view_buttons = {}
+        for key, text in CAL_VIEWS:
+            b = QPushButton(text)
+            b.setObjectName("chip")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _, k=key: self.set_view(k))
+            self.view_buttons[key] = b
+            bar.addWidget(b)
         self.col.addLayout(bar)
-        card = Card(margins=(0, 0, 0, 0))
+
+        self.stack = QStackedWidget()
+        self.grid_card = Card(margins=(0, 0, 0, 0))
         self.grid = MonthGrid()
         self.grid.edit_trip.connect(win.edit_trip)
         self.grid.new_trip.connect(lambda day: win.add_trip(None, day, day))
-        card.body.addWidget(self.grid)
-        self.col.addWidget(card, 1)
-        self.col.addWidget(legend())
+        self.grid_card.body.addWidget(self.grid)
+        self.year_grid = YearGrid()
+        self.year_grid.open_month.connect(self.open_month)
+        self.list_card = Card()
+        self.list_rows = QVBoxLayout()
+        self.list_rows.setSpacing(10)
+        self.list_card.body.addLayout(self.list_rows)
+        self.list_card.body.addStretch(1)
+        for w in (self.grid_card, self.year_grid, self.list_card):
+            self.stack.addWidget(w)
+        self.col.addWidget(self.stack, 1)
+        self.legend = legend()
+        self.col.addWidget(self.legend)
 
+    # where we are
+    def monday(self):
+        return model.add(self.anchor, -model.d(self.anchor).weekday())
+
+    def period(self):
+        """The first and last day of what's on screen."""
+        if self.view == "week":
+            return self.monday(), model.add(self.monday(), 6)
+        if self.view == "year":
+            y = self.anchor[:4]
+            return f"{y}-01-01", f"{y}-12-31"
+        first = first_of(self.anchor)
+        return first, model.add(first_of(first, 1), -1)
+
+    # moving
     def move(self, step):
-        self.show_month(first_of(self.first, step))
-
-    def show_month(self, first):
-        self.first = first
+        if self.view == "week":
+            self.anchor = model.add(self.anchor, 7 * step)
+        elif self.view == "year":
+            x = model.d(self.anchor)
+            self.anchor = f"{x.year + step}-{x.month:02d}-01"
+        else:
+            self.anchor = first_of(self.anchor, step)
         self.refresh()
 
+    def go_today(self):
+        self.anchor = model.today()
+        self.refresh()
+
+    def set_view(self, key):
+        self.view = key
+        self.win.cfg["cal_view"] = key
+        self.win.save_cfg()
+        self.refresh()
+
+    def open_month(self, first):
+        self.anchor = first
+        self.set_view("month")
+
+    def show_month(self, first):          # older name, kept for callers
+        self.open_month(first)
+
+    # drawing
     def refresh(self):
+        for k, b in self.view_buttons.items():
+            b.setChecked(k == self.view)
+        self.header.set_sub(CAL_SUBS[self.view])
         self.fill_teams(self.teams)
-        x = model.d(self.first)
-        self.label.setText(f"{MONTHS[x.month - 1]} {x.year}")
         names = self.names(self.teams)
-        self.grid.set_data(self.win.team, self.first, names, {n: self.win.colour(n) for n in names})
+        colours = {n: self.win.colour(n) for n in names}
+        team = self.win.team
+        lo, hi = self.period()
+        x, y = model.d(lo), model.d(hi)
+        if self.view == "week":
+            self.label.setText(model.span(lo, hi) + f", {y.year}")
+        elif self.view == "year":
+            self.label.setText(str(x.year))
+        else:
+            self.label.setText(f"{MONTHS[x.month - 1]} {x.year}")
+        self.legend.setVisible(self.view in ("week", "month"))
 
+        if self.view in ("week", "month"):
+            self.stack.setCurrentWidget(self.grid_card)
+            self.grid.set_data(team, first_of(self.anchor), names, colours,
+                               week=self.monday() if self.view == "week" else None)
+        elif self.view == "year":
+            self.stack.setCurrentWidget(self.year_grid)
+            self.year_grid.set_data(team, x.year, names)
+        else:
+            self.stack.setCurrentWidget(self.list_card)
+            self._fill_list(lo, hi, set(names), colours)
 
-class YearPage(Page):
-    def __init__(self, win):
-        super().__init__(win, "Year")
-        self.header.set_sub("Darker days have more people out. Amber and red mean the crew is thin. "
-                            "Click a month to open it.")
-        self.year = int(model.today()[:4])
-        bar = QHBoxLayout()
-        for text, step in (("◀", -1), ("▶", 1)):
-            b = QPushButton(text)
-            b.clicked.connect(lambda _, s=step: self.move(s))
-            bar.addWidget(b)
-        self.label = QLabel("")
-        self.label.setStyleSheet(f"font-weight:600; color:{INK}; padding-left:8px;")
-        bar.insertWidget(1, self.label)
-        bar.addStretch(1)
-        self.teams = self.team_filter()
-        bar.addWidget(self.teams)
-        self.col.addLayout(bar)
-        self.grid = YearGrid()
-        self.grid.open_month.connect(win.open_month)
-        self.col.addWidget(self.grid, 1)
-
-    def move(self, step):
-        self.year += step
-        self.refresh()
-
-    def refresh(self):
-        self.fill_teams(self.teams)
-        self.label.setText(str(self.year))
-        self.grid.set_data(self.win.team, self.year, self.names(self.teams))
+    def _fill_list(self, lo, hi, names, colours):
+        clear(self.list_rows)
+        team = self.win.team
+        trips = sorted((t for t in team.trips if t["person"] in names and t["start"] <= hi and t["end"] >= lo),
+                       key=lambda t: (t["start"], t["person"]))
+        hols = [(d, n) for d, n in sorted(team.holidays.items()) if lo <= d <= hi]
+        if not trips and not hols:
+            self.list_rows.addWidget(small("Nobody is off this month.", SUBTLE, 13))
+        for t in trips:
+            row = QHBoxLayout()
+            dot = QLabel("●")
+            dot.setStyleSheet(f"color:{colours.get(t['person'], INK)}; font-size:14px;")
+            row.addWidget(dot)
+            text = QVBoxLayout()
+            text.setSpacing(1)
+            head = QLabel(f"{_esc(t['person'])}  ·  {model.span(t['start'], t['end'])}"
+                          + (" · half day" if t.get("half") else ""))
+            head.setStyleSheet("font-weight:600; font-size:14px;")
+            n = model.workdays(t, team.holidays)
+            sub = small(f"{KINDS[t['code']]['label']} · {n:g} workday{'s' if n != 1 else ''}"
+                        + (f" · {t['note']}" if t.get("note") else ""), SUBTLE, 12)
+            text.addWidget(head)
+            text.addWidget(sub)
+            row.addLayout(text, 1)
+            if t["start"] <= model.today() <= t["end"]:
+                row.addWidget(pill("Out now", "ok"))
+            edit = QPushButton("Edit")
+            edit.clicked.connect(lambda _, trip=t: self.win.edit_trip(trip))
+            edit.setEnabled(self.win.can_edit(t["person"]))
+            row.addWidget(edit)
+            self.list_rows.addLayout(row)
+        for d, n in hols:
+            row = QHBoxLayout()
+            dot = QLabel("●")
+            dot.setStyleSheet("color:#2E8B6E; font-size:14px;")
+            row.addWidget(dot)
+            lbl = QLabel(f"<b>{_esc(n)}</b>  ·  {model.short(d)}  <span style='color:{SUBTLE}'>holiday</span>")
+            row.addWidget(lbl, 1)
+            self.list_rows.addLayout(row)
 
 
 # ── the year's numbers (shown on the Timeline page) ─────────────────────────
