@@ -125,6 +125,12 @@ class Writes(unittest.TestCase):
         runs = model.holiday_runs({"2026-12-25": "Holiday", "2026-12-28": "Holiday"})
         self.assertEqual(len(runs), 2)
 
+    def test_weeks_start_on_sunday(self):
+        self.assertEqual(model.week_start("2026-12-09"), "2026-12-06")     # Wed -> the Sunday before
+        self.assertEqual(model.week_start("2026-12-06"), "2026-12-06")     # a Sunday is its own start
+        self.assertEqual(model.week_start("2026-12-12"), "2026-12-06")     # Saturday ends the week
+        self.assertEqual([model.col_of(x) for x in ("2026-12-06", "2026-12-07", "2026-12-12")], [0, 1, 6])
+
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [
             {"name": "Dee New", "team": "", "allowance": None, "manager": False}]

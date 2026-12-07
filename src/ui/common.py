@@ -64,13 +64,11 @@ class Task(QRunnable):
 
     def run(self):
         try:
-            result = self.fn()
+            result, failed = self.fn(), False
         except Exception as exc:          # handed to the page, which says it in words
-            outcome = (self.signals.failed, exc)
-        else:
-            outcome = (self.signals.done, result)
+            result, failed = exc, True
         try:
-            outcome[0].emit(outcome[1])
+            (self.signals.failed if failed else self.signals.done).emit(result)
         except RuntimeError:              # the window closed while this was running
             pass
 

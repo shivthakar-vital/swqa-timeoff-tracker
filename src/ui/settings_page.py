@@ -8,7 +8,7 @@ import os
 from PyQt5.QtWidgets import (
     QApplication, QCheckBox, QPlainTextEdit, QComboBox, QDateEdit, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QSpinBox, QVBoxLayout)
-from PyQt5.QtCore import QDate, QUrl
+from PyQt5.QtCore import QDate, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 
 from app_info import APP_VERSION, REPO
@@ -88,6 +88,7 @@ class SettingsPage(Page):
         self.hol_end = QDateEdit(QDate.currentDate())
         for w in (self.hol_date, self.hol_end):
             w.setCalendarPopup(True)
+            w.calendarWidget().setFirstDayOfWeek(Qt.Sunday)
             w.setDisplayFormat("ddd, MMM d, yyyy")
         # moving the start drags the end along, so a one-day holiday is one pick
         self._hol_start = self.hol_date.date()

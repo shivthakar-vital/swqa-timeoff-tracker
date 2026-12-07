@@ -80,6 +80,7 @@ class TripDialog(QDialog):
         self.end = QDateEdit(_qd((trip or {}).get("end") or end or start or model.today()))
         for w in (self.start, self.end):
             w.setCalendarPopup(True)
+            w.calendarWidget().setFirstDayOfWeek(Qt.Sunday)
             w.setDisplayFormat("ddd, MMM d, yyyy")
         dates.addWidget(self.start, 1)
         dates.addWidget(small("to", SUBTLE, 12))

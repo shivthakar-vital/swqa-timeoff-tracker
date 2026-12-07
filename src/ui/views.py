@@ -172,7 +172,7 @@ class Gantt(QWidget):
             if dw >= 18:
                 text = f"{'MTWTFSS'[day.weekday()]}\n{day.day}"
             elif dw >= 8:
-                text = str(day.day) if day.weekday() == 0 else ""
+                text = str(day.day) if day.weekday() == 6 else ""     # a tick each Sunday
             else:
                 text = ""
             if text:
@@ -338,9 +338,9 @@ class Gantt(QWidget):
 
 
 class MonthGrid(QWidget):
-    """A month, Monday first, with a chip for each person out each day.
+    """A month, Sunday first, with a chip for each person out each day.
 
-    With `week` set it shows just that week (Monday to Sunday), tall enough for
+    With `week` set it shows just that week (Sunday to Saturday), tall enough for
     everyone's full name and what kind of day off it is.
     """
 
@@ -357,7 +357,7 @@ class MonthGrid(QWidget):
 
     def set_data(self, team, first, names, colours, week=None):
         self.team, self.first, self.names, self.colours = team, first, names, colours
-        self.week = week                                # a Monday, or None for the whole month
+        self.week = week                                # a Sunday, or None for the whole month
         self.setMinimumHeight(420 if week else 560)
         self.update()
 
@@ -365,10 +365,10 @@ class MonthGrid(QWidget):
         if getattr(self, "week", None):
             return self.week, model.add(self.week, 6), 1
         f = model.d(self.first)
-        start = model.add(self.first, -f.weekday())
+        start = model.week_start(self.first)
         last = model.iso(model.date(f.year + (f.month == 12), f.month % 12 + 1, 1))
         end = model.add(last, -1)
-        end = model.add(end, 6 - model.d(end).weekday())
+        end = model.add(end, 6 - model.col_of(end))
         return start, end, ((model.d(end) - model.d(start)).days + 1) // 7
 
     def cell_rect(self, i, weeks):
@@ -386,7 +386,7 @@ class MonthGrid(QWidget):
         bold.setBold(True)
         p.setFont(bold)
         p.setPen(_c(MUTED))
-        for i, n in enumerate(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]):
+        for i, n in enumerate(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]):
             p.drawText(QRectF(i * self.width() / 7 + 8, 0, self.width() / 7, self.HEAD_H), Qt.AlignVCenter, n)
         ix = self.team.index(start, end, set(self.names) if self.names is not None else None)
         month = model.d(self.first).month
@@ -500,7 +500,7 @@ class YearGrid(QWidget):
         out = []
         x = first
         while x.month == m + 1:
-            i = first.weekday() + x.day - 1
+            i = model.col_of(model.iso(first)) + x.day - 1
             out.append((QRectF(r.left() + 12 + (i % 7) * size, r.top() + 36 + (i // 7) * size,
                                size - 2, size - 2), model.iso(x)))
             x = model.date.fromordinal(x.toordinal() + 1)

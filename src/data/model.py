@@ -46,6 +46,16 @@ def today():
     return date.today().isoformat()
 
 
+def col_of(s):
+    """Where a date sits in a calendar week, Sunday first: Sun 0 … Sat 6."""
+    return (d(s).weekday() + 1) % 7
+
+
+def week_start(s):
+    """The Sunday that starts the week `s` is in (calendars here start on Sunday)."""
+    return add(s, -col_of(s))
+
+
 def add(s, n):
     return iso(d(s) + timedelta(days=n))
 

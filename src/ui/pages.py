@@ -273,13 +273,13 @@ class CalendarPage(Page):
         self.col.addWidget(self.legend)
 
     # where we are
-    def monday(self):
-        return model.add(self.anchor, -model.d(self.anchor).weekday())
+    def week_start(self):
+        return model.week_start(self.anchor)
 
     def period(self):
         """The first and last day of what's on screen."""
         if self.view == "week":
-            return self.monday(), model.add(self.monday(), 6)
+            return self.week_start(), model.add(self.week_start(), 6)
         if self.view == "year":
             y = self.anchor[:4]
             return f"{y}-01-01", f"{y}-12-31"
@@ -336,7 +336,7 @@ class CalendarPage(Page):
         if self.view in ("week", "month"):
             self.stack.setCurrentWidget(self.grid_card)
             self.grid.set_data(team, first_of(self.anchor), names, colours,
-                               week=self.monday() if self.view == "week" else None)
+                               week=self.week_start() if self.view == "week" else None)
         elif self.view == "year":
             self.stack.setCurrentWidget(self.year_grid)
             self.year_grid.set_data(team, x.year, names)
