@@ -4,6 +4,17 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v1.2.2
+
+**Calendars start on Sunday.**
+
+- Month, Week and Year views put Sunday first, with the weekend on the two
+  outside columns. A week now runs Sunday to Saturday.
+- The date pickers open Sunday first too, and the timeline's week markers
+  fall on Sundays.
+- Nothing about the numbers changes: days off still count workdays, and the
+  Slack post still goes out Monday morning.
+
 ## v1.2.1
 
 **Expedition is now Hunyadi Yellow.**

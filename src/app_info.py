@@ -6,7 +6,7 @@ build checks that they match.
 """
 
 APP_TITLE   = "Expedition"
-APP_VERSION = "1.2.1"         # bump this for each release, then push a matching tag (v1.0.0)
+APP_VERSION = "1.2.2"         # bump this for each release, then push a matching tag (v1.0.0)
 REFRESH_MS  = 60_000          # pull changes from the sheet every minute
 REPO        = "shivthakar-vital/swqa-timeoff-tracker"
 ZIP_NAME    = "Expedition-mac.zip"
