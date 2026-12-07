@@ -4,6 +4,15 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v2.0.1
+
+**Bar colours match the legend.** On the calendar and the timeline, every bar
+now takes the colour of its kind: vacation blue, personal striped amber, sick
+red, and work travel a teal outline. Before, bars used each person's colour,
+so a vacation could look like anything. The name stays on each bar.
+
+This update installs itself; nothing to do.
+
 ## v2.0.0
 
 **Expedition is ready for the whole team.** It's a Mac app for our time off:

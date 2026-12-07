@@ -15,7 +15,7 @@ from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 
 from data import model
 from data.model import KINDS, MON, MONTHS
-from ui.theme import (ACCENT, AMBER, BORDER, CARD, DIVIDER, GREEN, HOLIDAY_BG, INK, MUTED,
+from ui.theme import (ACCENT, KIND_COLORS, AMBER, BORDER, CARD, DIVIDER, GREEN, HOLIDAY_BG, INK, MUTED,
                       RED, SHADE, SUBTLE, WARN_BG, BAD_BG, ACCENT_SOFT)
 
 
@@ -32,8 +32,9 @@ def bar_path(rect, radius=6):
 
 
 def paint_bar(p, rect, color, code, past=False, label=""):
-    """One stretch of time off, styled by kind: vacation solid, personal striped,
-    sick soft, work travel an outline."""
+    """One stretch of time off, styled by kind: vacation and sick solid, personal striped,
+    work travel an outline. The colour is the kind's, so it matches the legend."""
+    color = KIND_COLORS.get(code, color)
     alpha = 140 if past else 255
     path = bar_path(rect, min(6, rect.height() / 2))
     if code == "T":
@@ -41,11 +42,6 @@ def paint_bar(p, rect, color, code, past=False, label=""):
         p.setBrush(_c(CARD))
         p.drawPath(path)
         text = _c(color, alpha)
-    elif code == "S":
-        p.setPen(Qt.NoPen)
-        p.setBrush(_c(color, 110 if past else 150))
-        p.drawPath(path)
-        text = _c(INK, alpha)
     else:
         p.setPen(Qt.NoPen)
         p.setBrush(_c(color, alpha))
