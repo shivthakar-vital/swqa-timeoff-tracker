@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# PyInstaller output
+build/
+dist/
+*.spec
+
+# Secrets: the Google key never goes in the repo
+service_account.json
+*-key.json
+*.json.tmp
+
+.DS_Store

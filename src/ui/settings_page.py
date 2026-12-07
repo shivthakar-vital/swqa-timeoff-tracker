@@ -1,0 +1,278 @@
+"""
+Settings: the connection, who you are, and, for managers, the team, holidays and
+rules. Everyone sees all of it; only managers can change the shared parts.
+"""
+
+import os
+
+from PyQt5.QtWidgets import (
+    QCheckBox, QComboBox, QDateEdit, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
+    QLineEdit, QPushButton, QSpinBox, QVBoxLayout)
+from PyQt5.QtCore import QDate, QUrl
+from PyQt5.QtGui import QDesktopServices
+
+from app_info import APP_VERSION, REPO
+from data import config, model, sheet
+from ui.common import Card, clear, hline, pill, small
+from ui.pages import Page
+from ui.theme import MUTED, SUBTLE
+
+
+class SettingsPage(Page):
+    def __init__(self, win):
+        super().__init__(win, "Settings")
+        self.header.set_sub("This Mac's connection, and the team's shared settings.")
+
+        # connection
+        change = QPushButton("Change…")
+        change.clicked.connect(win.run_setup)
+        self.conn = Card("The sheet", "", right=[change])
+        self.conn_status = small("", SUBTLE, 12)
+        self.conn_status.setWordWrap(True)
+        self.conn.body.addWidget(self.conn_status)
+        links = QHBoxLayout()
+        open_sheet = QPushButton("Open the sheet")
+        open_sheet.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(win.cfg.get("sheet_url", ""))))
+        links.addWidget(open_sheet)
+        links.addStretch(1)
+        self.conn.body.addLayout(links)
+        self.col.addWidget(self.conn)
+
+        # who you are
+        self.you = Card("You", "Which row in the sheet is you. You can change your own time off; "
+                        "managers can change anyone's.")
+        row = QHBoxLayout()
+        self.me = QComboBox()
+        self.me.activated.connect(self._set_me)
+        row.addWidget(self.me)
+        self.role = pill("Member")
+        row.addWidget(self.role)
+        row.addStretch(1)
+        self.you.body.addLayout(row)
+        self.bootstrap = QPushButton("I'm the manager")
+        self.bootstrap.clicked.connect(win.make_me_manager)
+        self.boot_note = small("Nobody is a manager yet. The first manager can then add others under Team.",
+                               SUBTLE, 12)
+        self.you.body.addWidget(self.boot_note)
+        self.you.body.addWidget(self.bootstrap)
+        self.col.addWidget(self.you)
+
+        # team
+        self.save_team = QPushButton("Save changes")
+        self.save_team.setObjectName("primary")
+        self.save_team.clicked.connect(self._save_team)
+        self.team_card = Card("Team", "Teams group the timeline once there's more than one. "
+                              "Days per year is optional; leave it blank to not track an allowance.",
+                              right=[self.save_team])
+        self.team_grid = QGridLayout()
+        self.team_grid.setHorizontalSpacing(10)
+        self.team_grid.setVerticalSpacing(6)
+        self.team_card.body.addLayout(self.team_grid)
+        add = QHBoxLayout()
+        self.new_name = QLineEdit()
+        self.new_name.setPlaceholderText("New teammate's name")
+        self.new_btn = QPushButton("Add person")
+        self.new_btn.clicked.connect(self._add_person)
+        add.addWidget(self.new_name, 1)
+        add.addWidget(self.new_btn)
+        self.team_card.body.addLayout(add)
+        self.col.addWidget(self.team_card)
+
+        # holidays
+        self.hol_card = Card("Holidays", "Every row gets an H on these days, and they never count as days off.")
+        self.hol_rows = QVBoxLayout()
+        self.hol_card.body.addLayout(self.hol_rows)
+        hrow = QHBoxLayout()
+        self.hol_date = QDateEdit(QDate.currentDate())
+        self.hol_date.setCalendarPopup(True)
+        self.hol_date.setDisplayFormat("ddd, MMM d, yyyy")
+        self.hol_name = QLineEdit()
+        self.hol_name.setPlaceholderText("Name, e.g. Family Day")
+        self.hol_btn = QPushButton("Add holiday")
+        self.hol_btn.clicked.connect(self._add_holiday)
+        hrow.addWidget(self.hol_date)
+        hrow.addWidget(self.hol_name, 1)
+        hrow.addWidget(self.hol_btn)
+        self.hol_card.body.addLayout(hrow)
+        self.col.addWidget(self.hol_card)
+
+        # rules
+        self.rules_save = QPushButton("Save")
+        self.rules_save.clicked.connect(self._save_rules)
+        self.rules = Card("Rules", "", right=[self.rules_save])
+        grid = QGridLayout()
+        self.thin = QSpinBox()
+        self.thin.setRange(1, 20)
+        self.allow = QDoubleSpinBox()
+        self.allow.setRange(0, 60)
+        self.allow.setDecimals(1)
+        self.allow.setSpecialValueText("Not tracked")
+        grid.addWidget(QLabel("Flag a thin crew when this many are out"), 0, 0)
+        grid.addWidget(self.thin, 0, 1)
+        grid.addWidget(QLabel("Default days per year"), 1, 0)
+        grid.addWidget(self.allow, 1, 1)
+        grid.setColumnStretch(2, 1)
+        self.rules.body.addLayout(grid)
+        self.col.addWidget(self.rules)
+
+        # updates
+        self.updates = Card("Updates", f"You have v{APP_VERSION}.")
+        urow = QHBoxLayout()
+        self.auto = QCheckBox("Check for updates automatically")
+        self.auto.setChecked(win.auto_update())
+        self.auto.toggled.connect(win.set_auto_update)
+        check = QPushButton("Check now")
+        check.clicked.connect(lambda: win.check_for_update(manual=True))
+        urow.addWidget(self.auto)
+        urow.addStretch(1)
+        urow.addWidget(check)
+        self.updates.body.addLayout(urow)
+        self.update_note = small("", SUBTLE, 12)
+        self.updates.body.addWidget(self.update_note)
+        self.col.addWidget(self.updates)
+
+        # slack
+        guide = QPushButton("How to set it up")
+        guide.clicked.connect(lambda: QDesktopServices.openUrl(
+            QUrl(f"https://github.com/{REPO}#slack-reminders")))
+        slack = Card("Slack reminders", "Every Monday morning the sheet itself posts who is out that week and "
+                     "who leaves the week after. It runs inside the Google Sheet, so it works even when "
+                     "nobody has the app open. The Reports page shows what the next post will say.",
+                     right=[guide])
+        self.col.addWidget(slack)
+        self.col.addStretch(1)
+        self._rows = []
+
+    def set_update_note(self, text):
+        self.update_note.setText(text)
+
+    # ── refresh ───────────────────────────────────────────────────────────────
+
+    def refresh(self):
+        win, team = self.win, self.win.team
+        email = sheet.service_account_email(config.CREDS_FILE)
+        self.conn_status.setText(f"{win.sync_text}\nKey: {email or 'none'}")
+        self.me.clear()
+        self.me.addItems(team.names())
+        self.me.setCurrentText(win.me)
+        manager = team.is_manager(win.me)
+        self.role.setText("Manager" if manager else "Member")
+        nobody = not any(p.get("manager") for p in team.people)
+        self.bootstrap.setVisible(nobody and bool(win.me))
+        self.boot_note.setVisible(nobody)
+
+        clear(self.team_grid)
+        self._rows = []
+        for c, h in enumerate(["Name", "Team", "Days per year", "Manager", ""]):
+            self.team_grid.addWidget(small(h, MUTED, 11), 0, c)
+        for i, p in enumerate(team.people, 1):
+            name, grp = QLineEdit(p["name"]), QLineEdit(p.get("team") or "")
+            days = QLineEdit("" if p.get("allowance") in (None, "") else f"{p['allowance']:g}")
+            days.setPlaceholderText("—")
+            days.setMaximumWidth(90)
+            boss = QCheckBox()
+            boss.setChecked(bool(p.get("manager")))
+            remove = QPushButton("Remove")
+            remove.setObjectName("link")
+            row = {"orig": p["name"], "name": name, "team": grp, "days": days, "manager": boss,
+                   "remove": remove, "gone": False}
+            remove.clicked.connect(lambda _, r=row: self._toggle_remove(r))
+            for c, w in enumerate((name, grp, days, boss, remove)):
+                w.setEnabled(manager)
+                self.team_grid.addWidget(w, i, c)
+            self._rows.append(row)
+        self.team_grid.setColumnStretch(0, 2)
+        self.team_grid.setColumnStretch(1, 1)
+        for w in (self.save_team, self.new_name, self.new_btn, self.hol_date, self.hol_name, self.hol_btn,
+                  self.rules_save, self.thin, self.allow):
+            w.setEnabled(manager)
+
+        clear(self.hol_rows)
+        for day, name in sorted(team.holidays.items()):
+            if day < f"{int(model.today()[:4]) - 1}-01-01":
+                continue
+            row = QHBoxLayout()
+            d = QLabel(model.short(day) + f", {day[:4]}")
+            d.setStyleSheet("font-weight:600;")
+            d.setMinimumWidth(150)
+            row.addWidget(d)
+            row.addWidget(QLabel(name), 1)
+            rm = QPushButton("Remove")
+            rm.setObjectName("link")
+            rm.setEnabled(manager)
+            rm.clicked.connect(lambda _, x=day: win.set_holiday(x, "", False))
+            row.addWidget(rm)
+            self.hol_rows.addLayout(row)
+        if not team.holidays:
+            self.hol_rows.addWidget(small("No holidays yet.", SUBTLE, 12))
+
+        self.thin.setValue(team.thin)
+        self.allow.setValue(float(team.settings.get("allowance") or 0))
+
+    # ── actions ───────────────────────────────────────────────────────────────
+
+    def _set_me(self):
+        name = self.me.currentText()
+        if name and name != self.win.me:
+            self.win.set_me(name)
+
+    def _toggle_remove(self, row):
+        row["gone"] = not row["gone"]
+        row["remove"].setText("Undo" if row["gone"] else "Remove")
+        for k in ("name", "team", "days"):
+            row[k].setStyleSheet("text-decoration: line-through; color:#B4B2AC;" if row["gone"] else "")
+
+    def _people(self):
+        people, renames = [], []
+        for r in self._rows:
+            if r["gone"]:
+                continue
+            name = r["name"].text().strip() or r["orig"]
+            if name != r["orig"]:
+                renames.append((r["orig"], name))
+            try:
+                days = float(r["days"].text()) if r["days"].text().strip() else None
+            except ValueError:
+                days = None
+            people.append({"name": name, "team": r["team"].text().strip(), "allowance": days,
+                           "manager": r["manager"].isChecked()})
+        return people, renames
+
+    def _save_team(self):
+        people, renames = self._people()
+        if not any(p["manager"] for p in people):
+            self.win.toast.show_message("Keep at least one manager.")
+            return
+        gone = [r["orig"] for r in self._rows if r["gone"]]
+        self.win.save_people(people, renames=renames,
+                             note=(f"Removed {', '.join(gone)}. Their rows are gone from this year's tab on."
+                                   if gone else "Team saved."))
+
+    def _add_person(self):
+        name = self.new_name.text().strip()
+        if not name:
+            return
+        if self.win.team.person(name):
+            self.win.toast.show_message(f"{name} is already on the team.")
+            return
+        people, renames = self._people()
+        people.append({"name": name, "team": "", "allowance": None, "manager": False})
+        self.new_name.clear()
+        self.win.save_people(people, renames=renames, note=f"Added {name}.")
+
+    def _add_holiday(self):
+        d = self.hol_date.date()
+        day = f"{d.year():04d}-{d.month():02d}-{d.day():02d}"
+        if model.weekend(day):
+            self.win.toast.show_message("That's a weekend. Holidays go on workdays.")
+            return
+        self.win.set_holiday(day, self.hol_name.text().strip() or "Holiday", True)
+        self.hol_name.clear()
+
+    def _save_rules(self):
+        allowance = self.allow.value() or None
+        if allowance is not None and float(allowance).is_integer():
+            allowance = int(allowance)
+        people, renames = self._people()
+        self.win.save_people(people, settings={"thin_crew": self.thin.value(), "allowance": allowance},
+                             renames=renames, note="Rules saved.")
