@@ -4,6 +4,16 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v1.2.3
+
+**A tidier Team list in Settings.**
+
+- People are grouped by team, each with a header showing how many are in it.
+- A team with a manager shows just the manager. **Show teammates** opens the
+  rest; a team with no manager still lists everyone.
+- Hidden rows are still saved, so nobody drops off the sheet, and everyone
+  keeps their colour.
+
 ## v1.2.2
 
 **Calendars start on Sunday.**
