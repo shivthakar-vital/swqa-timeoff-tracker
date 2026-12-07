@@ -22,9 +22,13 @@ you aren't an admin) and opens it. On first run it asks for:
 Press **Connect**, pick your name, and you're in. The key is copied to
 `~/Library/Application Support/Expedition/` readable only by you.
 
-After that, Expedition **updates itself**. When a release is out, the sidebar
-shows **⬆ Update** and the app asks before restarting. Running the install
-command again does the same thing.
+After that, Expedition **updates itself**, with no restart from you. While it's
+open it looks for a new release every 10 minutes and whenever you bring it to
+the front, downloads it in the background, and installs it the moment you
+switch to another app (or when you quit). It reopens behind your other windows,
+on the page you were on. **⬆ Update** in the sidebar installs right away.
+Turn it off in Settings → Updates. Running the install command again also
+updates.
 
 ## How it uses the sheet
 

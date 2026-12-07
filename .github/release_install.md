@@ -11,8 +11,8 @@
 
 ## Update
 
-Already have it? It updates itself: when a new version is ready, the sidebar
-shows **⬆ Update**, and the app asks before restarting. Running the install
-command again does the same.
+Already have it? From v1.2.0 it updates itself while it's open: it downloads
+in the background and installs the next time you switch to another app,
+reopening where you were. **⬆ Update** in the sidebar installs right away.
 
 Full guide: [README.md](https://github.com/shivthakar-vital/swqa-timeoff-tracker#readme)

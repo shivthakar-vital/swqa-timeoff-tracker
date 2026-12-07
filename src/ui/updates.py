@@ -1,7 +1,8 @@
 """
-Keeping the app up to date, the same way The Lore Keeper and The Armoury do it:
-check on launch and hourly, download the new version in the background, then
-ask. Nothing installs without someone clicking "Update now".
+Keeping the app up to date: find the latest GitHub release, download it in the
+background, and swap the app for it. When to do each is the window's call
+(MainWindow): it checks every few minutes and on coming to the front, and
+installs when nobody is using it.
 
 The network goes through curl, not Python. A PyInstaller bundle carries an
 OpenSSL that looks for CA certificates at a path from the machine that built
@@ -15,17 +16,12 @@ it goes to curl on stdin with `-K -`, never on the command line.
 
 import json, os, plistlib, shutil, subprocess, sys
 
-from PyQt5.QtWidgets import (
-    QDialog, QDialogButtonBox, QFrame, QLabel, QTextBrowser, QVBoxLayout)
-
 from app_info import APP_TITLE, APP_VERSION, REPO, ZIP_NAME
 from data import config
-from ui.common import small, version_tuple
-from ui.theme import MUTED
+from ui.common import version_tuple
 
 UPDATES_DIR = os.path.join(config.DATA_DIR, "updates")
 API = "https://api.github.com"
-LATER_HOURS = 4            # how long "Ask me later" holds the pop-up off
 
 _token_cache = []          # [] = not looked yet, [None] = looked and found nothing
 
@@ -274,44 +270,3 @@ def self_check():
         lines.append(f"  asset download: {'ok' if code == 200 and not err else f'FAILED {code} {err}'}")
     print("\n".join(lines))
     return 0 if asset else 1
-
-
-# ── the pop-up ────────────────────────────────────────────────────────────────
-
-class UpdateOfferDialog(QDialog):
-    """A new version is downloaded and ready: Update now, or Ask me later."""
-
-    def __init__(self, win, tag, notes=""):
-        super().__init__(win)
-        self.setWindowTitle("Update available")
-        self.resize(560, 460)
-        root = QVBoxLayout(self)
-        root.setSpacing(10)
-
-        title = QLabel(f"{APP_TITLE} {tag} is available")
-        title.setStyleSheet("font-size:18px; font-weight:700;")
-        root.addWidget(title)
-        sub = small(f"You have v{APP_VERSION}. Updating takes a few seconds: the app "
-                    f"restarts on the page you were on. Nothing in "
-                    f"the sheet changes.", MUTED, 12)
-        sub.setWordWrap(True)
-        root.addWidget(sub)
-
-        self.view = QTextBrowser()
-        self.view.setOpenExternalLinks(True)
-        self.view.setFrameShape(QFrame.NoFrame)
-        self.view.setStyleSheet("QTextBrowser { background: transparent; font-size:13px; }")
-        self.view.setMarkdown(notes or
-                              f"[See what's new in {tag} on GitHub]"
-                              f"(https://github.com/{REPO}/releases/tag/{tag})")
-        root.addWidget(self.view, 1)
-
-        buttons = QDialogButtonBox()
-        later = buttons.addButton("Ask me later", QDialogButtonBox.RejectRole)
-        now = buttons.addButton("Update now", QDialogButtonBox.AcceptRole)
-        now.setObjectName("primary")
-        now.setDefault(True)
-        later.setAutoDefault(False)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)

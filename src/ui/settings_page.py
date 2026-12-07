@@ -140,7 +140,7 @@ class SettingsPage(Page):
         # updates
         self.updates = Card("Updates", f"You have v{APP_VERSION}.")
         urow = QHBoxLayout()
-        self.auto = QCheckBox("Check for updates automatically")
+        self.auto = QCheckBox("Update automatically: installs when you switch away, and reopens where you were")
         self.auto.setChecked(win.auto_update())
         self.auto.toggled.connect(win.set_auto_update)
         check = QPushButton("Check now")

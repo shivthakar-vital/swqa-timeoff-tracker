@@ -11,9 +11,9 @@ from datetime import datetime
 
 from PyQt5.QtWidgets import (QApplication, QDialog, QHBoxLayout, QMainWindow, QMessageBox,
                              QStackedWidget, QVBoxLayout, QWidget)
-from PyQt5.QtCore import QByteArray, QThreadPool, QTimer
+from PyQt5.QtCore import QByteArray, Qt, QThreadPool, QTimer
 
-from app_info import APP_TITLE, APP_VERSION, INSTALL_CMD, REFRESH_MS
+from app_info import APP_TITLE, APP_VERSION, CHECK_EVERY_S, INSTALL_CMD, RECHECK_ON_FOCUS_S, REFRESH_MS
 from data import config, model, sheet
 from ui import updates as ota
 from ui.common import Task
@@ -48,7 +48,8 @@ class MainWindow(QMainWindow):
         self.latest_tag, self.latest_notes, self.latest_asset = "", "", ""
         self._staged = None
         self._asking = self._updating = False
-        self._snooze_until = 0.0
+        self._last_check = 0.0
+        self._told_ready = ""
 
         self._build_ui()
         ota.tidy_after_update()
@@ -59,10 +60,12 @@ class MainWindow(QMainWindow):
         self.refresh_timer.start(REFRESH_MS)
         self.update_timer = QTimer(self)
         self.update_timer.timeout.connect(lambda: self.check_for_update(manual=False))
-        self.update_timer.start(3600 * 1000)
-        self.ota_timer = QTimer(self)
-        self.ota_timer.timeout.connect(self._offer_update)
-        self.ota_timer.start(5 * 60 * 1000)
+        self.update_timer.start(CHECK_EVERY_S * 1000)
+        self.ota_timer = QTimer(self)                   # a staged update waits for a quiet moment
+        self.ota_timer.timeout.connect(self._maybe_install)
+        self.ota_timer.start(30 * 1000)
+        QApplication.instance().applicationStateChanged.connect(self._app_state)
+        QApplication.instance().aboutToQuit.connect(self._install_on_quit)
         QTimer.singleShot(1500, lambda: self.check_for_update(manual=False))
         QTimer.singleShot(200, self._start)
 
@@ -76,7 +79,7 @@ class MainWindow(QMainWindow):
         row.setSpacing(0)
         self.sidebar = Sidebar()
         self.sidebar.navigate.connect(self.show_page)
-        self.sidebar.install_update.connect(lambda: self._offer_update(force=True))
+        self.sidebar.install_update.connect(self._update_now)
         row.addWidget(self.sidebar)
         self.content = QWidget()
         self.content.setObjectName("content")
@@ -323,9 +326,11 @@ class MainWindow(QMainWindow):
 
     # ── updates ───────────────────────────────────────────────────────────────
     #
-    # The same shape as The Lore Keeper and The Armoury: check on launch and
-    # hourly, download in the background, then ask. Nothing is installed
-    # without someone pressing the button.
+    # Live and hands-off: check every few minutes and whenever the app comes to
+    # the front, download in the background, and install the moment you're not
+    # using it (you switched to another app, or quit). It reopens behind your
+    # other windows, on the page you were on, so an update never interrupts.
+    # ⬆ Update in the sidebar installs right away for anyone who wants it now.
 
     def auto_update(self):
         return bool(self.cfg.get("auto_update", True))
@@ -336,12 +341,23 @@ class MainWindow(QMainWindow):
         if on:
             self.check_for_update(manual=False)
 
+    def _app_state(self, state):
+        if state == Qt.ApplicationActive:
+            # back in front: catch up on the sheet now, and look for a release
+            # if it's been a couple of minutes
+            self.reload()
+            if time.time() - self._last_check > RECHECK_ON_FOCUS_S:
+                self.check_for_update(manual=False)
+        else:
+            self._maybe_install()
+
     def check_for_update(self, manual=False):
         settings = self.pages["settings"]
         if manual:
             settings.set_update_note("Checking…")
         elif not self.auto_update():
             return
+        self._last_check = time.time()
 
         def done(result):
             tag, notes, asset, error = result
@@ -371,15 +387,22 @@ class MainWindow(QMainWindow):
 
     def _download(self, tag, asset, manual):
         if self._staged and self._staged[0] == tag:
-            self._offer_update(force=manual)
+            if manual:
+                self._apply_staged(relaunch=True)
+            else:
+                self._maybe_install()
             return
         settings = self.pages["settings"]
         settings.set_update_note(f"Downloading {tag}…")
 
         def done(app_path):
             self._staged = (tag, app_path, self.latest_notes)
-            settings.set_update_note(f"{tag} is downloaded and ready to install.")
-            self._offer_update(force=manual)
+            settings.set_update_note(f"{tag} is downloaded. It installs itself the next time you switch "
+                                     f"away from Expedition.")
+            if manual:
+                self._apply_staged(relaunch=True)
+            else:
+                self._maybe_install()
 
         def failed(exc):
             settings.set_update_note(f"Couldn't download {tag}: {exc}")
@@ -389,33 +412,40 @@ class MainWindow(QMainWindow):
 
         self._run(lambda: ota.download_update(tag, asset), done, on_error=failed, pool=self.net_pool)
 
-    def _offer_update(self, force=False):
-        if self._asking or self._updating:
-            return
-        if not self._staged:
-            if force:
-                self.check_for_update(manual=True)
-            return
-        if not force:
-            if not self.auto_update():
-                return
-            if time.time() < self._snooze_until or QApplication.activeModalWidget() is not None \
-                    or self._writes:
-                return
-        tag, _, notes = self._staged
-        self._asking = True
-        try:
-            answer = ota.UpdateOfferDialog(self, tag, notes).exec_()
-        finally:
-            self._asking = False
-        if answer == QDialog.Accepted:
-            self._apply_staged()
-        else:
-            self._snooze_until = time.time() + ota.LATER_HOURS * 3600
-            self.toast.show_message(f"{tag} will be offered again in {ota.LATER_HOURS} hours. "
-                                    f"The ⬆ button installs it sooner.")
+    def _quiet(self):
+        """Nothing would be lost by restarting right now."""
+        return (not self._writes and not self._updating
+                and QApplication.activeModalWidget() is None)
 
-    def _apply_staged(self):
+    def _maybe_install(self):
+        """Install a downloaded update if you're not using the app; otherwise say it's waiting."""
+        if not self._staged or not self.auto_update() or not self._quiet():
+            return
+        if QApplication.applicationState() != Qt.ApplicationActive:
+            self._apply_staged(relaunch="background")
+            return
+        tag = self._staged[0]
+        if self._told_ready != tag:
+            self._told_ready = tag
+            self.toast.show_message(f"{tag} is ready. It installs itself when you switch to another app, "
+                                    f"or press ⬆ Update now.", 8000)
+
+    def _update_now(self):
+        if self._staged:
+            if self._quiet():
+                self._apply_staged(relaunch=True)
+            else:
+                self.toast.show_message("Saving a change first. Press it again in a moment.")
+        else:
+            self.check_for_update(manual=True)
+
+    def _install_on_quit(self):
+        """Quitting with an update downloaded: swap it in, and don't reopen."""
+        if self._staged and not self._updating and self.auto_update():
+            self._updating = True
+            ota.apply_update(self._staged[1], relaunch=False)
+
+    def _apply_staged(self, relaunch=True):
         if not self._staged or self._updating:
             return
         self._updating = True
@@ -423,7 +453,7 @@ class MainWindow(QMainWindow):
         self.cfg["resume"] = {"geometry": bytes(self.saveGeometry().toBase64()).decode(),
                               "page": self.current_page(), "from": APP_VERSION}
         self.save_cfg()
-        ota.apply_update(new_app, relaunch=True)
+        ota.apply_update(new_app, relaunch=relaunch)
         self.sidebar.set_state("Updating…", f"Updating to {tag}. It reopens by itself.")
         QTimer.singleShot(300, QApplication.quit)
 
