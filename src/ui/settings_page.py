@@ -15,7 +15,7 @@ from app_info import APP_VERSION, REPO
 from data import config, model, sheet
 from ui.common import Card, clear, hline, pill, small
 from ui.pages import Page
-from ui.theme import MUTED, SUBTLE
+from ui.theme import INK, MUTED, SUBTLE
 
 
 class SettingsPage(Page):
@@ -61,7 +61,7 @@ class SettingsPage(Page):
         self.save_team = QPushButton("Save changes")
         self.save_team.setObjectName("primary")
         self.save_team.clicked.connect(self._save_team)
-        self.team_card = Card("Team", "Teams group the timeline once there's more than one. "
+        self.team_card = Card("Team", "Grouped by team. A team with a manager shows just them; open it to see everyone. "
                               "Days per year is optional; leave it blank to not track an allowance.",
                               right=[self.save_team])
         self.team_grid = QGridLayout()
@@ -173,6 +173,7 @@ class SettingsPage(Page):
         self.col.addWidget(slack)
         self.col.addStretch(1)
         self._rows = []
+        self._open_teams = set()
 
     def set_update_note(self, text):
         self.update_note.setText(text)
@@ -197,7 +198,10 @@ class SettingsPage(Page):
         self._rows = []
         for c, h in enumerate(["Name", "Team", "Days per year", "Manager", ""]):
             self.team_grid.addWidget(small(h, MUTED, 11), 0, c)
-        for i, p in enumerate(team.people, 1):
+        # Build every row in sheet order (that order is what keeps each
+        # person's colour), then lay them out grouped by team.
+        groups = {}
+        for p in team.people:
             name, grp = QLineEdit(p["name"]), QLineEdit(p.get("team") or "")
             days = QLineEdit("" if p.get("allowance") in (None, "") else f"{p['allowance']:g}")
             days.setPlaceholderText("—")
@@ -207,12 +211,42 @@ class SettingsPage(Page):
             remove = QPushButton("Remove")
             remove.setObjectName("link")
             row = {"orig": p["name"], "name": name, "team": grp, "days": days, "manager": boss,
-                   "remove": remove, "gone": False}
+                   "remove": remove, "gone": False, "widgets": (name, grp, days, boss, remove)}
             remove.clicked.connect(lambda _, r=row: self._toggle_remove(r))
-            for c, w in enumerate((name, grp, days, boss, remove)):
+            for w in row["widgets"]:
                 w.setEnabled(manager)
-                self.team_grid.addWidget(w, i, c)
             self._rows.append(row)
+            groups.setdefault(p.get("team") or "", []).append((row, bool(p.get("manager"))))
+
+        # A team with a manager shows just its manager; the rest fold away
+        # behind "Show N teammates". A team with no manager shows everyone.
+        r = 1
+        for key, members in groups.items():
+            bosses = [m for m, is_boss in members if is_boss]
+            others = [m for m, is_boss in members if not is_boss]
+            head = QHBoxLayout()
+            head.setSpacing(12)
+            head.setContentsMargins(0, 10 if r > 1 else 2, 0, 0)
+            label = small(f"{key or 'No team'}  ·  {len(members)} {'person' if len(members) == 1 else 'people'}",
+                          INK, 12)
+            label.setStyleSheet(label.styleSheet() + "font-weight:600;")
+            head.addWidget(label)
+            if bosses and others:
+                toggle = QPushButton()
+                toggle.setObjectName("link")
+                toggle.clicked.connect(lambda _, k=key, o=others, t=toggle: self._toggle_team(k, o, t))
+                head.addWidget(toggle)
+            elif not bosses:
+                head.addWidget(small("No manager yet, so everyone is listed.", SUBTLE, 11))
+            head.addStretch(1)
+            self.team_grid.addLayout(head, r, 0, 1, 5)
+            r += 1
+            for m in bosses + others:
+                for c, w in enumerate(m["widgets"]):
+                    self.team_grid.addWidget(w, r, c)
+                r += 1
+            if bosses and others:
+                self._show_team(key, others, toggle, key in self._open_teams)
         self.team_grid.setColumnStretch(0, 2)
         self.team_grid.setColumnStretch(1, 1)
         for w in (self.save_team, self.new_name, self.new_btn, self.hol_date, self.hol_end, self.hol_name,
@@ -265,6 +299,18 @@ class SettingsPage(Page):
         name = self.me.currentText()
         if name and name != self.win.me:
             self.win.set_me(name)
+
+    def _toggle_team(self, key, others, toggle):
+        self._show_team(key, others, toggle, key not in self._open_teams)
+
+    def _show_team(self, key, others, toggle, show):
+        """Fold a team's non-managers away, or open them up. Hidden rows still save."""
+        (self._open_teams.add if show else self._open_teams.discard)(key)
+        for row in others:
+            for w in row["widgets"]:
+                w.setVisible(show)
+        n = len(others)
+        toggle.setText("Hide teammates" if show else f"Show {n} teammate{'s' if n != 1 else ''}")
 
     def _toggle_remove(self, row):
         row["gone"] = not row["gone"]
