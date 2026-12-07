@@ -350,7 +350,10 @@ def holiday_runs(holidays):
     runs = []
     for x, name in sorted(holidays.items()):
         last = runs[-1] if runs else None
-        if last and last[2] == name and all(weekend(y) for y in days(add(last[1], 1), add(x, -1))):
+        # "Holiday" is the name a day gets when nobody named it, so two of those
+        # in a row are two holidays (Christmas, Boxing Day), not one closure
+        if (last and last[2] == name and name != "Holiday"
+                and all(weekend(y) for y in days(add(last[1], 1), add(x, -1)))):
             runs[-1] = (last[0], x, name, last[3] + [x])
         else:
             runs.append((x, x, name, [x]))

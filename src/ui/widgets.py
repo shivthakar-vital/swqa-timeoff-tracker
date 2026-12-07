@@ -11,7 +11,7 @@ from ui.common import Card, asset, small
 from ui.theme import INK, MUTED, SIDEBAR_MUTED, SUBTLE
 
 NAV = [("timeline", "▤", "Timeline"), ("calendar", "▦", "Calendar"), ("year", "◫", "Year"),
-       ("reports", "◔", "Reports"), ("mine", "◉", "My time off")]
+       ("mine", "◉", "My time off")]
 
 
 class Sidebar(QFrame):

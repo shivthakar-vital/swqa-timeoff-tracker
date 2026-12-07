@@ -1,12 +1,12 @@
 """
-The pages: Timeline, Calendar, Year, Reports and My time off.
+The pages: Timeline (with the year's stats), Calendar, Year and My time off.
 
 Every page gets `refresh()` when the sheet reloads or the page is shown, and
 reads what it needs from the window: `win.team`, `win.me`, `win.colours`.
 """
 
 from PyQt5.QtWidgets import (
-    QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPlainTextEdit,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 from PyQt5.QtCore import Qt
 
@@ -95,19 +95,28 @@ ZOOMS = [("month", "Month", 1), ("quarter", "3 months", 3), ("half", "6 months",
 
 
 class TimelinePage(Page):
+    """Who's out when, and the year's numbers, on one page.
+
+    Everything here follows the team picker, and the numbers follow the year
+    you're looking at, so moving the timeline into January moves the stats too.
+    """
+
     def __init__(self, win):
         super().__init__(win, "Timeline")
+        self.teams = self.team_filter()
+        self.header.right.addWidget(self.teams)
         self.header.right.addWidget(self.add_button())
         self.header.set_sub("Who's out when. Drag across your own row to add time off; click a bar to change it.")
         self.zoom = win.cfg.get("zoom", "quarter")
         self.start = first_of(model.today(), -1 if self.zoom != "month" else 0)
 
+        self.stats = TeamStats(self)
+        self.col.addLayout(self.stats.tiles)
+
         bar = QHBoxLayout()
         nav, self.label = nav_buttons(lambda: self.move(-1), self.go_today, lambda: self.move(1))
         bar.addLayout(nav)
         bar.addStretch(1)
-        self.teams = self.team_filter()
-        bar.addWidget(self.teams)
         self.zoom_buttons = {}
         for key, text, _ in ZOOMS:
             b = QPushButton(text)
@@ -125,6 +134,8 @@ class TimelinePage(Page):
         card.body.addWidget(self.gantt)
         self.col.addWidget(card)
         self.col.addWidget(legend())
+        self.col.addSpacing(6)
+        self.col.addLayout(self.stats.cards)
         self.col.addStretch(1)
 
     def months(self):
@@ -143,6 +154,11 @@ class TimelinePage(Page):
         self.win.cfg["zoom"] = key
         self.win.save_cfg()
         self.refresh()
+
+    def year_in_view(self):
+        """The year the middle of the timeline falls in: Nov – Jan reads as the year just ending."""
+        n = self.months()
+        return model.d(first_of(self.start, n // 2) if n > 1 else self.start).year
 
     def refresh(self):
         for k, b in self.zoom_buttons.items():
@@ -164,6 +180,7 @@ class TimelinePage(Page):
                 last = team
             rows.append(("person", name, self.win.colour(name)))
         self.gantt.set_data(self.win.team, self.start, n, rows, self.win.me, self.win.can_edit)
+        self.stats.refresh(names, self.year_in_view(), all_teams=self.teams.currentIndex() <= 0)
 
 
 def legend():
@@ -266,27 +283,25 @@ class YearPage(Page):
         self.grid.set_data(self.win.team, self.year, self.names(self.teams))
 
 
-# ── reports ───────────────────────────────────────────────────────────────────
+# ── the year's numbers (shown on the Timeline page) ─────────────────────────
 
-class ReportsPage(Page):
-    def __init__(self, win):
-        super().__init__(win, "Reports")
-        self.year = int(model.today()[:4])
-        self.year_box = QComboBox()
-        self.year_box.currentIndexChanged.connect(self._year_changed)
-        self.teams = self.team_filter()
-        self.header.right.addWidget(self.teams)
-        self.header.right.addWidget(self.year_box)
+class TeamStats:
+    """The year's numbers: four tiles, and the cards with the detail.
 
-        tiles = QHBoxLayout()
+    Not a page of its own: the Timeline page puts the tiles above the chart and
+    the cards below it, and tells this which people and which year to count.
+    """
+
+    def __init__(self, page):
+        self.win = page.win
+        self.tiles = tiles = QHBoxLayout()
         tiles.setSpacing(12)
-        self.t_days, self.t_today = StatCard("Days off this year"), StatCard("Out today")
+        self.t_days, self.t_today = StatCard("Days off"), StatCard("Out today")
         self.t_busy, self.t_thin = StatCard("Busiest day"), StatCard("Thin-crew days")
         for t in (self.t_days, self.t_today, self.t_busy, self.t_thin):
             tiles.addWidget(t)
-        self.col.addLayout(tiles)
 
-        grid = QGridLayout()
+        self.cards = grid = QGridLayout()
         grid.setSpacing(14)
         self.people_card = Card("Per person", "Workdays off. Weekends and holidays don't count.")
         self.people_rows = QGridLayout()
@@ -304,53 +319,24 @@ class ReportsPage(Page):
         self.thin_rows = QVBoxLayout()
         self.thin_card.body.addLayout(self.thin_rows)
         self.thin_card.body.addStretch(1)
-        copy = QPushButton("Copy message")
-        copy.clicked.connect(self._copy)
-        self.slack_card = Card("Slack digest", "What Monday's post will say: who is out that week, and a "
-                               "heads-up for anyone leaving the week after.", right=[copy])
-        self.digest = QPlainTextEdit()
-        self.digest.setReadOnly(True)
-        self.digest.setMinimumHeight(170)
-        self.digest.setStyleSheet("font-family: Menlo, monospace; font-size: 12px; background:#F7F5EF; "
-                                  "border:1px solid #E5E3DD; border-radius:8px; padding:8px;")
-        self.slack_card.body.addWidget(self.digest)
         grid.addWidget(self.people_card, 0, 0)
         grid.addWidget(self.month_card, 0, 1)
-        grid.addWidget(self.thin_card, 1, 0)
-        grid.addWidget(self.slack_card, 1, 1)
+        grid.addWidget(self.thin_card, 1, 0, 1, 2)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
-        self.col.addLayout(grid)
-        self.col.addStretch(1)
 
-    def _year_changed(self):
-        if self.year_box.currentData():
-            self.year = self.year_box.currentData()
-            self.refresh()
-
-    def _copy(self):
-        QApplication.clipboard().setText(self.digest.toPlainText())
-        self.win.toast.show_message("Copied. Paste it into Slack.")
-
-    def refresh(self):
-        team, y = self.win.team, self.year
-        self.fill_teams(self.teams)
-        years = sorted({int(t["start"][:4]) for t in team.trips} | {int(model.today()[:4])})
-        self.year_box.blockSignals(True)
-        self.year_box.clear()
-        for v in years:
-            self.year_box.addItem(str(v), v)
-        self.year_box.setCurrentIndex(max(0, self.year_box.findData(y)))
-        self.year_box.blockSignals(False)
-        names = self.names(self.teams)
-        self.header.set_sub(f"{y} · {len(names)} people")
+    def refresh(self, names, y, all_teams=True):
+        team = self.win.team
         st = team.year_stats(y, names)
+        self.t_days.label.setText(f"Days off in {y}")
+        self.people_card.title.setText(f"Per person, {y}")
+        self.month_card.title.setText(f"By month, {y}")
         taken = sum(r["taken"] for r in st["people"])
         planned = sum(r["planned"] for r in st["people"])
         self.t_days.set(f"{taken + planned:g}", f"{taken:g} taken · {planned:g} planned")
         ix = team.index(model.today(), model.today(), set(names))
         self.t_today.set(team.off_count(ix, model.today()), f"of {len(names)} people")
-        if self.teams.currentIndex() <= 0 and len(team.teams()) > 1:
+        if all_teams and len(team.teams()) > 1:
             # all teams at once: each team's own busiest day, not one merged count
             self.t_busy.label.setText("Busiest day by team")
             self.t_busy.set_rows([(t or "No team", f"{b[1]} out" if b else "—",
@@ -402,7 +388,6 @@ class ReportsPage(Page):
             row.addWidget(pill("past" if past else f"{s['most']} out",
                                "neutral" if past else "bad" if s["most"] > team.thin else "warn"))
             self.thin_rows.addLayout(row)
-        self.digest.setPlainText(team.digest())
 
 
 def _esc(s):

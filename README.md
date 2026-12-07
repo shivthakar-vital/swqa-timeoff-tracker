@@ -67,7 +67,7 @@ not by Google. Share the key only with the team.
 
 Every Monday morning the sheet posts to Slack: who is out this week, and a
 heads-up for who leaves next week. It runs inside the Google Sheet, so it
-works even when nobody has the app open. The Reports page shows exactly what
+works even when nobody has the app open. Settings → Slack reminders shows exactly what
 the next post will say.
 
 Set it up once:

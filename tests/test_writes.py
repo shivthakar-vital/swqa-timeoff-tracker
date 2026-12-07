@@ -121,6 +121,10 @@ class Writes(unittest.TestCase):
         self.assertEqual(self.s.team.holidays.get("2026-12-25"), None)
         self.assertIn("2026-08-03", self.s.team.holidays)            # others untouched
 
+    def test_unnamed_holidays_stay_separate(self):
+        runs = model.holiday_runs({"2026-12-25": "Holiday", "2026-12-28": "Holiday"})
+        self.assertEqual(len(runs), 2)
+
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [
             {"name": "Dee New", "team": "", "allowance": None, "manager": False}]

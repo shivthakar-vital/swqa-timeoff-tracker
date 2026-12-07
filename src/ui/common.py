@@ -122,6 +122,8 @@ def clear(layout):
         item = layout.takeAt(0)
         w = item.widget()
         if w is not None:
+            w.hide()               # gone now, not whenever Qt gets round to deleting it
+            w.setParent(None)
             w.deleteLater()
         elif item.layout() is not None:
             clear(item.layout())

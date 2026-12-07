@@ -6,7 +6,7 @@ rules. Everyone sees all of it; only managers can change the shared parts.
 import os
 
 from PyQt5.QtWidgets import (
-    QCheckBox, QComboBox, QDateEdit, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QPlainTextEdit, QComboBox, QDateEdit, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QSpinBox, QVBoxLayout)
 from PyQt5.QtCore import QDate, QUrl
 from PyQt5.QtGui import QDesktopServices
@@ -157,10 +157,18 @@ class SettingsPage(Page):
         guide = QPushButton("How to set it up")
         guide.clicked.connect(lambda: QDesktopServices.openUrl(
             QUrl(f"https://github.com/{REPO}#slack-reminders")))
+        copy = QPushButton("Copy message")
+        copy.clicked.connect(self._copy_digest)
         slack = Card("Slack reminders", "Every Monday morning the sheet itself posts who is out that week and "
                      "who leaves the week after. It runs inside the Google Sheet, so it works even when "
-                     "nobody has the app open. The Reports page shows what the next post will say.",
-                     right=[guide])
+                     "nobody has the app open. Below is what the next post will say.",
+                     right=[guide, copy])
+        self.digest = QPlainTextEdit()
+        self.digest.setReadOnly(True)
+        self.digest.setMinimumHeight(170)
+        self.digest.setStyleSheet("font-family: Menlo, monospace; font-size: 12px; background:#F7F5EF; "
+                                  "border:1px solid #E5E3DD; border-radius:8px; padding:8px;")
+        slack.body.addWidget(self.digest)
         self.col.addWidget(slack)
         self.col.addStretch(1)
         self._rows = []
@@ -242,10 +250,15 @@ class SettingsPage(Page):
         if not team.holidays:
             self.hol_rows.addWidget(small("No holidays yet.", SUBTLE, 12))
 
+        self.digest.setPlainText(team.digest())
         self.thin.setValue(team.thin)
         self.allow.setValue(float(team.settings.get("allowance") or 0))
 
     # ── actions ───────────────────────────────────────────────────────────────
+
+    def _copy_digest(self):
+        QApplication.clipboard().setText(self.digest.toPlainText())
+        self.win.toast.show_message("Copied. Paste it into Slack.")
 
     def _set_me(self):
         name = self.me.currentText()

@@ -567,7 +567,7 @@ class YearGrid(QWidget):
 
 
 class MonthBars(QWidget):
-    """Person-days off per month, stacked by person, for Reports."""
+    """Person-days off per month, stacked by person, for the Timeline page's stats."""
 
     def __init__(self):
         super().__init__()
