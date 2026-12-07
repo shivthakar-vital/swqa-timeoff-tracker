@@ -182,9 +182,21 @@ class StatCard(Card):
             self.body.addWidget(w)
 
     def set(self, value, sub="", color=INK):
+        self.value.show()
+        self.sub.setTextFormat(Qt.AutoText)
         self.value.setText(str(value))
         self.value.setStyleSheet(f"font-size:28px; font-weight:700; color:{color};")
         self.sub.setText(sub)
+
+
+    def set_rows(self, rows):
+        """A short list instead of one big number: [(name, value, detail)]."""
+        self.value.hide()
+        self.sub.setTextFormat(Qt.RichText)
+        self.sub.setText("<br>".join(
+            f"<span style='color:{INK}; font-size:13px; font-weight:600'>{_esc(name)}</span>"
+            f"&nbsp; <span style='color:{INK}; font-size:13px'>{_esc(value)}</span>"
+            f"&nbsp; {_esc(detail)}" for name, value, detail in rows))
 
 
 class Toast(QLabel):

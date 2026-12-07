@@ -262,6 +262,14 @@ class Team:
         return None
 
     # reports
+    def busiest_by_team(self, year):
+        """Each team's busiest day in `year`: [(team, (date, count) or None)], by team name.
+
+        A team's own crunch shouldn't hide behind the whole group's numbers, so
+        each team is counted on its own. People with no team are "" here.
+        """
+        return [(t, self.year_stats(year, self.names(t))["busiest"]) for t in self.teams()]
+
     def year_stats(self, year, names=None):
         a, b, now = f"{year}-01-01", f"{year}-12-31", today()
         names = names if names is not None else self.names()

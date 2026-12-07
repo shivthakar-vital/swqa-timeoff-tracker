@@ -350,8 +350,16 @@ class ReportsPage(Page):
         self.t_days.set(f"{taken + planned:g}", f"{taken:g} taken · {planned:g} planned")
         ix = team.index(model.today(), model.today(), set(names))
         self.t_today.set(team.off_count(ix, model.today()), f"of {len(names)} people")
-        b = st["busiest"]
-        self.t_busy.set(f"{b[1]} out" if b else "—", model.short(b[0]) if b else "No time off yet")
+        if self.teams.currentIndex() <= 0 and len(team.teams()) > 1:
+            # all teams at once: each team's own busiest day, not one merged count
+            self.t_busy.label.setText("Busiest day by team")
+            self.t_busy.set_rows([(t or "No team", f"{b[1]} out" if b else "—",
+                                   model.short(b[0]) if b else "")
+                                  for t, b in team.busiest_by_team(y)])
+        else:
+            b = st["busiest"]
+            self.t_busy.label.setText("Busiest day")
+            self.t_busy.set(f"{b[1]} out" if b else "—", model.short(b[0]) if b else "No time off yet")
         self.t_thin.set(st["thin_days"], f"workdays with {team.thin}+ out", AMBER if st["thin_days"] else INK)
 
         clear(self.people_rows)

@@ -93,6 +93,17 @@ class Writes(unittest.TestCase):
         self.s.save_people([dict(p) for p in self.s.team.people], {"admins": []})
         self.assertFalse(self.s.team.can_manage("Ben Ortiz"))
 
+    def test_busiest_day_per_team(self):
+        people = [{"name": "Ava Lin", "team": "Platform", "allowance": None, "manager": False},
+                  {"name": "Ben Ortiz", "team": "QA", "allowance": None, "manager": False},
+                  {"name": "Cy Park", "team": "QA", "allowance": None, "manager": False}]
+        self.s.save_people(people)
+        for who, a, b in (("Ben Ortiz", "2026-09-07", "2026-09-11"), ("Cy Park", "2026-09-10", "2026-09-10")):
+            self.s.save_trip(who, None, {"person": who, "code": "V", "start": a, "end": b, "half": False})
+        got = dict(self.s.team.busiest_by_team(2026))
+        self.assertEqual(got["Platform"], ("2026-07-20", 1))     # Ava's own week, not QA's
+        self.assertEqual(got["QA"], ("2026-09-10", 2))
+
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [
             {"name": "Dee New", "team": "", "allowance": None, "manager": False}]
