@@ -4,6 +4,16 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v1.2.1
+
+**Expedition is now Hunyadi Yellow.**
+
+- The sidebar, main buttons, selected tabs and the app icon are yellow, with
+  dark text so everything stays easy to read.
+- Vacation bars stay blue, so they're never confused with Personal days.
+- The daily "out" count on the timeline is grey now; amber and red still
+  mean a thin crew.
+
 ## v1.2.0
 
 **Updates install themselves.** No pop-up and no restart from you.
