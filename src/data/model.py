@@ -160,7 +160,7 @@ class Team:
         self.people = list(people)            # [{"name", "team", "allowance", "manager"}]
         self.trips = list(trips)
         self.holidays = dict(holidays or {})  # date -> name
-        self.settings = {"thin_crew": 2, "allowance": None}
+        self.settings = {"thin_crew": 2, "allowance": None, "admins": []}
         self.settings.update(settings or {})
 
     # people
@@ -177,6 +177,18 @@ class Team:
     def is_manager(self, name):
         p = self.person(name)
         return bool(p and p.get("manager"))
+
+    def is_admin(self, name):
+        """Admins can change everything a manager can, without being one.
+
+        For whoever looks after the app; they aren't shown as the team's manager.
+        """
+        key = (name or "").strip().lower()
+        return bool(key) and key in {a.strip().lower() for a in self.settings.get("admins") or []}
+
+    def can_manage(self, name):
+        """May change anyone's time off, the team, holidays and rules."""
+        return self.is_manager(name) or self.is_admin(name)
 
     def allowance(self, name):
         p = self.person(name)

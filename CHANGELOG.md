@@ -4,6 +4,18 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v1.1.0
+
+**Admins: manage everything without being the team's manager.**
+
+- A new **Admin** role, for whoever looks after the app. Admins can change
+  anyone's time off, the team list, holidays and rules, just like a manager,
+  but aren't listed as the team's manager.
+- Settings → **Admins** lists them. Only an admin can change that list, and you
+  can't remove yourself by accident.
+- The first admin is added in the sheet: on the **Expedition** tab, put
+  `admins` under **Setting** and the names under **Value**, separated by commas.
+
 ## v1.0.0
 
 **Expedition: the team's time off, on one shared timeline.**

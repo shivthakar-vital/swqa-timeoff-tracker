@@ -132,7 +132,7 @@ class MainWindow(QMainWindow):
     def can_edit(self, name):
         if not self.sheet or not self.me:
             return False
-        return name.strip().lower() == self.me.strip().lower() or self.team.is_manager(self.me)
+        return name.strip().lower() == self.me.strip().lower() or self.team.can_manage(self.me)
 
     def colour(self, name):
         names = [n.lower() for n in self.team.names()]
@@ -251,7 +251,7 @@ class MainWindow(QMainWindow):
     # ── time off ──────────────────────────────────────────────────────────────
 
     def _editable_people(self):
-        if self.team.is_manager(self.me):
+        if self.team.can_manage(self.me):
             return self.team.names()
         return [self.me] if self.team.person(self.me) else []
 
@@ -302,6 +302,11 @@ class MainWindow(QMainWindow):
     def set_holiday(self, day, name, on):
         note = (f"Added {name} on {model.short(day)}." if on else f"Removed the holiday on {model.short(day)}.")
         self._write(lambda: self.sheet.set_holiday(day, name, on), note)
+
+    def save_admins(self, admins):
+        people = [dict(p) for p in self.team.people]
+        self._write(lambda: self.sheet.save_people(people, settings={"admins": admins}),
+                    "Admins saved." if admins else "Admins cleared.")
 
     def make_me_manager(self):
         if any(p.get("manager") for p in self.team.people) or not self.team.person(self.me):

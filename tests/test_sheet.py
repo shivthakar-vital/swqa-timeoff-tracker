@@ -112,6 +112,12 @@ class ReadTheGrid(unittest.TestCase):
         self.assertEqual([p["name"] for p in people], self.team.names())
         self.assertEqual(set(holidays), HOLIDAYS)
         self.assertEqual(settings["thin_crew"], 2)
+        self.assertEqual(settings["admins"], [])
+
+    def test_admins_typed_by_hand(self):
+        # someone types the setting straight into the sheet
+        _, _, settings = sheet.parse_settings([["Setting", "Value"], ["admins", " Ava Lin ,, Cy Park "]])
+        self.assertEqual(settings["admins"], ["Ava Lin", "Cy Park"])
 
 
 class PlanWrites(unittest.TestCase):

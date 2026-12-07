@@ -79,6 +79,20 @@ class Writes(unittest.TestCase):
         self.assertEqual(self.s.team.names(), ["Ava Lin", "Ben O."])
         self.assertEqual(self.trips("Ava Lin")[0][1:3], ("2026-07-20", "2026-07-24"))   # rows didn't shift
 
+    def test_admins_round_trip_and_permissions(self):
+        self.s.save_people([dict(p) for p in self.s.team.people], {"admins": ["ben ortiz"]})
+        t = self.s.team
+        self.assertEqual(t.settings["admins"], ["ben ortiz"])
+        self.assertTrue(t.is_admin("Ben Ortiz"))            # any case
+        self.assertTrue(t.can_manage("Ben Ortiz"))
+        self.assertFalse(t.is_manager("Ben Ortiz"))         # not the team's manager
+        self.assertFalse(t.can_manage("Ava Lin"))
+        # a later save that doesn't mention admins keeps them
+        self.s.save_people([dict(p) for p in t.people], {"thin_crew": 4})
+        self.assertEqual(self.s.team.settings["admins"], ["ben ortiz"])
+        self.s.save_people([dict(p) for p in self.s.team.people], {"admins": []})
+        self.assertFalse(self.s.team.can_manage("Ben Ortiz"))
+
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [
             {"name": "Dee New", "team": "", "allowance": None, "manager": False}]

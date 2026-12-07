@@ -54,6 +54,12 @@ You can change your own time off. Managers (ticked in Settings → Team) can
 change anyone's, and the team list, holidays and rules. The first time, nobody
 is a manager: whoever sets the team up presses **I'm the manager** in Settings.
 
+**Admins** can do everything a manager can without being the team's manager;
+it's meant for whoever looks after the app. The first admin is added in the
+sheet: on the **Expedition** tab, put `admins` under **Setting** and the names
+(comma-separated) under **Value**. After that, admins can change the list in
+Settings → Admins.
+
 The key file can edit the whole sheet, so these rules are kept by the app,
 not by Google. Share the key only with the team.
 

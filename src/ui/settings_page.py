@@ -115,6 +115,20 @@ class SettingsPage(Page):
         self.rules.body.addLayout(grid)
         self.col.addWidget(self.rules)
 
+        # admins
+        self.admins_save = QPushButton("Save")
+        self.admins_save.clicked.connect(self._save_admins)
+        self.admins_card = Card("Admins", "Admins can change everything a manager can, but aren't the "
+                                "team's manager. Meant for whoever looks after the app. Only admins "
+                                "can change this list.", right=[self.admins_save])
+        self.admins = QLineEdit()
+        self.admins.setPlaceholderText("Names, separated by commas")
+        self.admins_card.body.addWidget(self.admins)
+        self.admins_note = small("", SUBTLE, 12)
+        self.admins_note.setWordWrap(True)
+        self.admins_card.body.addWidget(self.admins_note)
+        self.col.addWidget(self.admins_card)
+
         # updates
         self.updates = Card("Updates", f"You have v{APP_VERSION}.")
         urow = QHBoxLayout()
@@ -155,8 +169,9 @@ class SettingsPage(Page):
         self.me.clear()
         self.me.addItems(team.names())
         self.me.setCurrentText(win.me)
-        manager = team.is_manager(win.me)
-        self.role.setText("Manager" if manager else "Member")
+        manager = team.can_manage(win.me)
+        admin = team.is_admin(win.me)
+        self.role.setText("Admin" if admin else "Manager" if manager else "Member")
         nobody = not any(p.get("manager") for p in team.people)
         self.bootstrap.setVisible(nobody and bool(win.me))
         self.boot_note.setVisible(nobody)
@@ -186,6 +201,16 @@ class SettingsPage(Page):
         for w in (self.save_team, self.new_name, self.new_btn, self.hol_date, self.hol_name, self.hol_btn,
                   self.rules_save, self.thin, self.allow):
             w.setEnabled(manager)
+
+        names = team.settings.get("admins") or []
+        self.admins.setText(", ".join(names))
+        self.admins.setEnabled(admin)
+        self.admins_save.setEnabled(admin)
+        self.admins_note.setText(
+            "" if admin else
+            "No admins yet. Add one by hand: in the sheet's Expedition tab, put admins under Setting "
+            "and the names under Value." if not names else "Only an admin can change this.")
+        self.admins_note.setVisible(bool(self.admins_note.text()))
 
         clear(self.hol_rows)
         for day, name in sorted(team.holidays.items()):
@@ -240,7 +265,7 @@ class SettingsPage(Page):
 
     def _save_team(self):
         people, renames = self._people()
-        if not any(p["manager"] for p in people):
+        if not any(p["manager"] for p in people) and not self.win.team.settings.get("admins"):
             self.win.toast.show_message("Keep at least one manager.")
             return
         gone = [r["orig"] for r in self._rows if r["gone"]]
@@ -268,6 +293,18 @@ class SettingsPage(Page):
             return
         self.win.set_holiday(day, self.hol_name.text().strip() or "Holiday", True)
         self.hol_name.clear()
+
+    def _save_admins(self):
+        names, seen = [], set()
+        for n in self.admins.text().split(","):
+            n = n.strip()
+            if n and n.lower() not in seen:
+                seen.add(n.lower())
+                names.append(n)
+        if self.win.me.strip().lower() not in seen:
+            self.win.toast.show_message("You can't remove yourself. Ask another admin, or edit the sheet.")
+            return
+        self.win.save_admins(names)
 
     def _save_rules(self):
         allowance = self.allow.value() or None

@@ -428,7 +428,7 @@ class MinePage(Page):
 
     def refresh(self):
         team, me = self.win.team, self.win.me
-        manager = team.is_manager(me)
+        manager = team.can_manage(me)
         self.person.blockSignals(True)
         current = self.person.currentText() or me
         self.person.clear()
