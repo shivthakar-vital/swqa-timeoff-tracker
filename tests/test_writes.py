@@ -14,7 +14,7 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 sys.path.insert(0, HERE)
 
-from data import model, sheet                  # noqa: E402
+from data import identity, model, sheet        # noqa: E402
 from fake_sheet import FakeBook, FakeSheet     # noqa: E402
 from test_sheet import grid_2026, weekdays     # noqa: E402
 
@@ -130,6 +130,21 @@ class Writes(unittest.TestCase):
         self.assertEqual(model.week_start("2026-12-06"), "2026-12-06")     # a Sunday is its own start
         self.assertEqual(model.week_start("2026-12-12"), "2026-12-06")     # Saturday ends the week
         self.assertEqual([model.col_of(x) for x in ("2026-12-06", "2026-12-07", "2026-12-12")], [0, 1, 6])
+
+    def test_override_key_round_trip(self):
+        h = identity.make_hash("summit-42")
+        self.s.save_people([dict(p) for p in self.s.team.people], {"override_key": h})
+        stored = self.s.team.settings["override_key"]
+        self.assertNotIn("summit-42", str(self.book.tab(sheet.SETTINGS_TAB)["cells"]))   # never in clear
+        self.assertTrue(identity.check("summit-42", stored))
+        self.assertFalse(identity.check("summit-43", stored))
+        self.assertFalse(identity.check("summit-42", ""))                          # no key set: no way in
+
+    def test_name_lock(self):
+        t = self.s.team
+        self.assertFalse(identity.locked({}, t))                       # first run: pick freely
+        self.assertTrue(identity.locked({"me": "Ava Lin"}, t))
+        self.assertFalse(identity.locked({"me": "Gone Person"}, t))    # removed from the sheet: pick again
 
     def test_a_new_person_can_book(self):
         people = [dict(p) for p in self.s.team.people] + [

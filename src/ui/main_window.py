@@ -313,6 +313,11 @@ class MainWindow(QMainWindow):
         note = (f"Added {name} on {model.short(day)}." if on else f"Removed the holiday on {model.short(day)}.")
         self._write(lambda: self.sheet.set_holiday(day, name, on), note)
 
+    def save_override_key(self, hashed):
+        people = [dict(p) for p in self.team.people]
+        self._write(lambda: self.sheet.save_people(people, settings={"override_key": hashed}),
+                    "Override key saved. Share it with whoever should be able to change names.")
+
     def save_admins(self, admins):
         people = [dict(p) for p in self.team.people]
         self._write(lambda: self.sheet.save_people(people, settings={"admins": admins}),

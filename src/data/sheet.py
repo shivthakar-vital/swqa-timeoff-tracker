@@ -157,7 +157,8 @@ def parse_settings(rows):
         key = get(row, ck)
         if key:
             settings[key] = get(row, cv)
-    out = {"admins": [a.strip() for a in settings.get("admins", "").split(",") if a.strip()]}
+    out = {"admins": [a.strip() for a in settings.get("admins", "").split(",") if a.strip()],
+           "override_key": settings.get("override_key", "")}       # a hash; see data/identity.py
     if settings.get("thin_crew", "").isdigit():
         out["thin_crew"] = int(settings["thin_crew"])
     try:
@@ -177,7 +178,8 @@ def settings_rows(team):
     mid = [HOLIDAY_HEAD] + [[k, v] for k, v in sorted(team.holidays.items())]
     right = [SETTING_HEAD, ["thin_crew", team.settings.get("thin_crew", 2)],
              ["allowance", "" if team.settings.get("allowance") is None else team.settings["allowance"]],
-             ["admins", ", ".join(team.settings.get("admins") or [])]]
+             ["admins", ", ".join(team.settings.get("admins") or [])],
+             ["override_key", team.settings.get("override_key") or ""]]
     n = max(len(left), len(mid), len(right))
     pad = lambda block, w, i: block[i] if i < len(block) else [""] * w
     return [pad(left, 4, i) + [""] + pad(mid, 2, i) + [""] + pad(right, 2, i) for i in range(n)]

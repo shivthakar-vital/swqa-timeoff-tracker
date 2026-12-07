@@ -170,7 +170,7 @@ class Team:
         self.people = list(people)            # [{"name", "team", "allowance", "manager"}]
         self.trips = list(trips)
         self.holidays = dict(holidays or {})  # date -> name
-        self.settings = {"thin_crew": 2, "allowance": None, "admins": []}
+        self.settings = {"thin_crew": 2, "allowance": None, "admins": [], "override_key": ""}
         self.settings.update(settings or {})
 
     # people

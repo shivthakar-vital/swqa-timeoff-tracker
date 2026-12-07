@@ -6,11 +6,11 @@ import os
 
 from PyQt5.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
+    QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget)
 from PyQt5.QtCore import QDate, QThreadPool, Qt
 
 from app_info import APP_TITLE
-from data import config, model, sheet
+from data import config, identity, model, sheet
 from data.model import KINDS
 from ui.common import Task, small, title
 from ui.theme import AMBER, BAD_BG, MUTED, PILLS, RED, SUBTLE, WARN_BG
@@ -32,6 +32,26 @@ def _note(kind):
     lbl.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:8px; padding:8px 10px; font-size:12px;")
     lbl.hide()
     return lbl
+
+
+def ask_override(parent, team, me):
+    """Ask for the override key before letting someone change who they are. True if it matched."""
+    stored = team.settings.get("override_key") or ""
+    if not stored:
+        QMessageBox.information(
+            parent, APP_TITLE,
+            f"This Mac is set to {me}. Changing it needs the team's override key, and none has been "
+            "set yet.\n\nAsk an admin to set one in Settings → Admins.")
+        return False
+    key, ok = QInputDialog.getText(parent, APP_TITLE,
+                                   f"This Mac is set to {me}.\nEnter the override key to change it:",
+                                   QLineEdit.Password)
+    if not ok:
+        return False
+    if identity.check(key, stored):
+        return True
+    QMessageBox.warning(parent, APP_TITLE, "That isn't the override key.")
+    return False
 
 
 class TripDialog(QDialog):
@@ -228,12 +248,33 @@ class SetupDialog(QDialog):
         s3 = QVBoxLayout(self.step3)
         s3.setContentsMargins(0, 0, 0, 0)
         s3.addWidget(title("3  ·  Which one is you?", 14))
-        hint = small("Only you and a manager can change your time off. Everyone can see the whole team.",
-                     MUTED, 12)
-        hint.setWordWrap(True)
-        s3.addWidget(hint)
+        s3.addWidget(small("Only you and a manager can change your time off. Everyone sees the whole team.",
+                           MUTED, 12))
+        s3.addWidget(small("Once you pick, your name stays set on this Mac.", MUTED, 12))
+        pick = QHBoxLayout()
         self.me = QComboBox()
-        s3.addWidget(self.me)
+        pick.addWidget(self.me, 1)
+        self.unlock = QPushButton("Not you? Unlock…")
+        self.unlock.setObjectName("link")
+        self.unlock.clicked.connect(self._unlock)
+        pick.addWidget(self.unlock)
+        s3.addLayout(pick)
+        self.lock_note = small("", SUBTLE, 12)
+        s3.addWidget(self.lock_note)
+        self.add_me = QPushButton("Not on the list? Add yourself")
+        self.add_me.setObjectName("link")
+        self.add_me.clicked.connect(self._show_new)
+        s3.addWidget(self.add_me, 0, Qt.AlignLeft)
+        self.new_name = QLineEdit()
+        self.new_name.setPlaceholderText("Your full name, as the team knows you")
+        self.new_name.textChanged.connect(lambda t: self.me.setEnabled(not t.strip() and not self._locked))
+        self.new_name.hide()
+        s3.addWidget(self.new_name)
+        self.new_note = small("You'll be added with no team. A manager or admin puts you on one.", SUBTLE, 12)
+        self.new_note.hide()
+        s3.addWidget(self.new_note)
+        self._locked = False
+        self._sheet = None
         self.step3.hide()
         root.addWidget(self.step3)
 
@@ -284,6 +325,7 @@ class SetupDialog(QDialog):
 
         def work():
             s = sheet.Sheet(url, key)
+            self._sheet = s
             return s.load()
 
         self._task = Task(work)
@@ -304,8 +346,29 @@ class SetupDialog(QDialog):
         guess = self.cfg.get("me") or ""
         if guess in team.names():
             self.me.setCurrentText(guess)
+        self._set_locked(identity.locked(self.cfg, team))
         self.step3.show()
         self.done_btn.setEnabled(True)
+        self.adjustSize()
+
+    def _set_locked(self, locked):
+        self._locked = locked
+        self.me.setEnabled(not locked)
+        self.unlock.setVisible(locked)
+        self.add_me.setVisible(not locked and self.new_name.isHidden())
+        self.lock_note.setText(f"This Mac is set to {self.cfg.get('me')}." if locked else "")
+        self.lock_note.setVisible(locked)
+
+    def _unlock(self):
+        if ask_override(self, self.team, self.cfg.get("me")):
+            self._set_locked(False)
+
+    def _show_new(self):
+        self.add_me.hide()
+        self.new_name.show()
+        self.new_note.show()
+        self.new_name.setFocus()
+        self.adjustSize()
 
     def _say(self, text, bad=False):
         bg, fg = (BAD_BG, RED) if bad else PILLS["info"]
@@ -315,7 +378,36 @@ class SetupDialog(QDialog):
         self.status.show()
 
     def _finish(self):
+        new = " ".join(self.new_name.text().split())
+        if new and len(new) < 2:
+            self._say("Type your full name.", bad=True)
+            return
+        existing = self.team.person(new) if new else None
+        if existing:                              # already there, maybe typed in another case
+            new, self.me_name = "", existing["name"]
+        else:
+            self.me_name = new or self.me.currentText()
+        if not new:
+            self._save_and_close()
+            return
+        # add a row for them first, so the app opens with them on the sheet
+        self.done_btn.setEnabled(False)
+        self._say(f"Adding {new} to the sheet…")
+        people = [dict(p) for p in self.team.people] + [
+            {"name": new, "team": "", "allowance": None, "manager": False}]
+        s = self._sheet
+
+        def work():
+            return s.save_people(people)
+
+        self._task = Task(work)
+        self._task.signals.done.connect(lambda team: (setattr(self, "team", team), self._save_and_close()))
+        self._task.signals.failed.connect(lambda e: (self._say(sheet.describe_error(e, self.key), bad=True),
+                                                     self.done_btn.setEnabled(True)))
+        self.pool.start(self._task)
+
+    def _save_and_close(self):
         config.install_key(self.key)
-        self.cfg.update(sheet_url=self.url.text().strip(), me=self.me.currentText())
+        self.cfg.update(sheet_url=self.url.text().strip(), me=self.me_name)
         config.save(self.cfg)
         self.accept()

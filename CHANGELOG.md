@@ -4,6 +4,46 @@
      (scripts/release_notes.py), so the entry has to be committed BEFORE the
      tag is pushed. -->
 
+## v2.0.0
+
+**Expedition is ready for the whole team.** It's a Mac app for our time off:
+everyone on one shared timeline. It works on top of the Google Sheet we
+already use, so nothing moves and the sheet keeps working on its own.
+
+**See who's out**
+- **Timeline**: everyone's time off as bars over 1, 3 or 6 months, with how
+  many are out each day. Thin-crew days are flagged. Above and below it are
+  the year's numbers: days off, who's out today, the busiest day per team,
+  per-person totals against allowance, and a month-by-month chart.
+- **Calendar**: Week, Month, Year or List, starting on Sunday.
+- **My time off**: what you have coming up and what you've taken.
+- Pick a team in the header to see just that team.
+
+**Add your own**
+- Drag across your row on the Timeline, click a day on the Calendar, or press
+  **+ Add time off**. Choose vacation, personal, sick or work travel, half
+  days included, with an optional note.
+- You can change your own time off. Managers and admins can change anyone's,
+  plus the team list, holidays (including date ranges like a winter closure)
+  and the rules.
+
+**New in 2.0: your name is yours**
+- Once you pick your name on a Mac, it stays picked. Changing it needs the
+  team's **override key**, which admins set in Settings → Admins. Only a
+  scrambled copy of the key is kept in the sheet.
+- New to the team? At setup, press **Not on the list? Add yourself** and type
+  your name. You're added with no team; a manager or admin puts you on one.
+- Settings → Team is grouped by team and shows just each team's manager until
+  you open it, so the list stays short as the team grows.
+
+**Stays up to date by itself**
+- Changes from anyone show up within a minute, or as soon as you click back
+  into the app.
+- New versions install themselves when you switch to another app, and it
+  reopens where you were. No pop-ups.
+- Every Monday the sheet posts to Slack who's out that week and who leaves
+  the next.
+
 ## v1.2.3
 
 **A tidier Team list in Settings.**

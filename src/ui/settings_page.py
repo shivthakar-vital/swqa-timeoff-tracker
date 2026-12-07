@@ -12,8 +12,9 @@ from PyQt5.QtCore import QDate, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 
 from app_info import APP_VERSION, REPO
-from data import config, model, sheet
+from data import config, identity, model, sheet
 from ui.common import Card, clear, hline, pill, small
+from ui.dialogs import ask_override
 from ui.pages import Page
 from ui.theme import INK, MUTED, SUBTLE
 
@@ -40,13 +41,17 @@ class SettingsPage(Page):
 
         # who you are
         self.you = Card("You", "Which row in the sheet is you. You can change your own time off; "
-                        "managers can change anyone's.")
+                        "managers can change anyone's. Once set, changing it needs the override key.")
         row = QHBoxLayout()
         self.me = QComboBox()
         self.me.activated.connect(self._set_me)
         row.addWidget(self.me)
         self.role = pill("Member")
         row.addWidget(self.role)
+        self.change_me = QPushButton("Change…")
+        self.change_me.setObjectName("link")
+        self.change_me.clicked.connect(self._unlock_me)
+        row.addWidget(self.change_me)
         row.addStretch(1)
         self.you.body.addLayout(row)
         self.bootstrap = QPushButton("I'm the manager")
@@ -136,6 +141,24 @@ class SettingsPage(Page):
         self.admins_note = small("", SUBTLE, 12)
         self.admins_note.setWordWrap(True)
         self.admins_card.body.addWidget(self.admins_note)
+        self.admins_card.body.addWidget(hline())
+        okey = QHBoxLayout()
+        okey_text = QVBoxLayout()
+        okey_text.setSpacing(2)
+        okey_text.addWidget(small("Override key", INK, 13))
+        self.okey_note = small("", SUBTLE, 12)
+        self.okey_note.setWordWrap(True)
+        okey_text.addWidget(self.okey_note)
+        okey.addLayout(okey_text, 1)
+        self.okey = QLineEdit()
+        self.okey.setEchoMode(QLineEdit.Password)
+        self.okey.setPlaceholderText("New override key")
+        self.okey.setMaximumWidth(220)
+        self.okey_btn = QPushButton("Set key")
+        self.okey_btn.clicked.connect(self._set_override)
+        okey.addWidget(self.okey)
+        okey.addWidget(self.okey_btn)
+        self.admins_card.body.addLayout(okey)
         self.col.addWidget(self.admins_card)
 
         # updates
@@ -174,6 +197,7 @@ class SettingsPage(Page):
         self.col.addStretch(1)
         self._rows = []
         self._open_teams = set()
+        self._unlocked = False
 
     def set_update_note(self, text):
         self.update_note.setText(text)
@@ -187,6 +211,9 @@ class SettingsPage(Page):
         self.me.clear()
         self.me.addItems(team.names())
         self.me.setCurrentText(win.me)
+        locked = identity.locked(win.cfg, team) and not self._unlocked
+        self.me.setEnabled(not locked)
+        self.change_me.setVisible(locked)
         manager = team.can_manage(win.me)
         admin = team.is_admin(win.me)
         self.role.setText("Admin" if admin else "Manager" if manager else "Member")
@@ -263,6 +290,14 @@ class SettingsPage(Page):
             "No admins yet. Add one by hand: in the sheet's Expedition tab, put admins under Setting "
             "and the names under Value." if not names else "Only an admin can change this.")
         self.admins_note.setVisible(bool(self.admins_note.text()))
+        has_key = bool(team.settings.get("override_key"))
+        self.okey_note.setText(
+            ("A key is set. " if has_key else "No key yet, so nobody can change their name once it's set. ")
+            + "People need it to change which name is theirs on a Mac. Only a scrambled copy is kept "
+              "in the sheet, so write it down somewhere safe.")
+        self.okey.setEnabled(admin)
+        self.okey_btn.setEnabled(admin)
+        self.okey_btn.setText("Change key" if has_key else "Set key")
 
         clear(self.hol_rows)
         for first, last, name, days in model.holiday_runs(team.holidays):
@@ -295,10 +330,28 @@ class SettingsPage(Page):
         QApplication.clipboard().setText(self.digest.toPlainText())
         self.win.toast.show_message("Copied. Paste it into Slack.")
 
+    def _unlock_me(self):
+        if ask_override(self, self.win.team, self.win.me):
+            self._unlocked = True               # for one change; picking a name locks it again
+            self.me.setEnabled(True)
+            self.change_me.hide()
+            self.me.showPopup()
+
     def _set_me(self):
         name = self.me.currentText()
+        self._unlocked = False
         if name and name != self.win.me:
             self.win.set_me(name)
+        else:
+            self.refresh()
+
+    def _set_override(self):
+        key = self.okey.text()
+        if len(key) < 6:
+            self.win.toast.show_message("Use at least 6 characters.")
+            return
+        self.okey.clear()
+        self.win.save_override_key(identity.make_hash(key))
 
     def _toggle_team(self, key, others, toggle):
         self._show_team(key, others, toggle, key not in self._open_teams)

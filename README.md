@@ -19,8 +19,14 @@ you aren't an admin) and opens it. On first run it asks for:
 2. **The key file**: a `service_account.json` your manager sends you. If The
    Armoury is set up on this Mac, Expedition finds its key and offers it.
 
-Press **Connect**, pick your name, and you're in. The key is copied to
+Press **Connect**, pick your name, and you're in. Not on the list yet? Press
+**Not on the list? Add yourself** and type your name: you're added with no
+team, and a manager or admin puts you on one. The key is copied to
 `~/Library/Application Support/Expedition/` readable only by you.
+
+Your name stays set on that Mac. To change it (a shared Mac, or the wrong
+name picked), press **Change…** in Settings → You and enter the team's
+**override key**.
 
 After that, Expedition **updates itself**, with no restart from you. While it's
 open it looks for a new release every 10 minutes and whenever you bring it to
@@ -63,6 +69,10 @@ it's meant for whoever looks after the app. The first admin is added in the
 sheet: on the **Expedition** tab, put `admins` under **Setting** and the names
 (comma-separated) under **Value**. After that, admins can change the list in
 Settings → Admins.
+
+The **override key** is set by an admin in Settings → Admins. Only a salted,
+scrambled copy goes in the sheet, so write the key down somewhere safe; if
+it's lost, an admin just sets a new one.
 
 The key file can edit the whole sheet, so these rules are kept by the app,
 not by Google. Share the key only with the team.
