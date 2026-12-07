@@ -180,7 +180,7 @@ class MainWindow(QMainWindow):
 
     def _failed(self, exc):
         msg = sheet.describe_error(exc, config.CREDS_FILE)
-        self.sidebar.set_state("Couldn't reach the sheet", msg.split("\n")[0], "#FFD7D2")
+        self.sidebar.set_state("Couldn't reach the sheet", msg.split("\n")[0], "#A32D2D")
         self.sync_text = msg
         self.toast.show_message(msg.split("\n")[0], 7000)
         self._loading = False

@@ -188,7 +188,7 @@ class Gantt(QWidget):
             if not n:
                 continue
             bg, fg = ((BAD_BG, RED) if n > self.team.thin else (WARN_BG, AMBER) if n >= self.team.thin
-                      else (ACCENT_SOFT, ACCENT))
+                      else ("#EEECE7", SUBTLE))      # an ordinary day stays grey; yellow is the brand
             r = QRectF(self.x_of(i) + 1, self.MONTH_H + self.DAY_H + 3, max(2, dw - 2), self.COUNT_H - 6)
             p.setPen(Qt.NoPen)
             p.setBrush(_c(bg))

@@ -1,6 +1,8 @@
 """
-The app's look, shared with The Lore Keeper and The Armoury: a slate-blue
-sidebar, warm off-white background, and white cards. Colours are named here
+The app's look: the same layout as The Lore Keeper and The Armoury (sidebar,
+warm off-white background, white cards), in Expedition's own Hunyadi Yellow.
+The yellow is light, so text on it is dark; text accents on white use a deeper
+gold, because the yellow itself is too pale to read as text. Colours are named here
 once; everything else refers to these names.
 """
 
@@ -9,9 +11,12 @@ from PyQt5.QtGui import QColor, QPalette
 # ── colours ───────────────────────────────────────────────────────────────────
 INK, SUBTLE, MUTED = "#1B1D21", "#5C6068", "#8B8F97"
 BG, CARD, BORDER, DIVIDER = "#F7F5EF", "#FFFFFF", "#E5E3DD", "#EFEDE7"
-ACCENT, ACCENT_DARK, ACCENT_SOFT = "#2F6DA8", "#245687", "#E2ECF7"
-SIDEBAR, SIDEBAR_HOVER, SIDEBAR_ACTIVE = "#33557A", "#3D648D", "#4A77A4"
-SIDEBAR_TEXT, SIDEBAR_MUTED = "#D3DEEA", "#9BB2C8"
+BRAND = "#E8B146"                                   # Hunyadi Yellow
+ACCENT, ACCENT_DARK, ACCENT_SOFT = BRAND, "#D69B2C", "#FBF0D9"
+ACCENT_TEXT, ON_ACCENT = "#8A5D0F", "#2A2110"          # gold text on white; text on the yellow
+SIDEBAR, SIDEBAR_HOVER, SIDEBAR_ACTIVE = BRAND, "#EDC06A", "#D69B2C"
+SIDEBAR_TEXT, SIDEBAR_MUTED, SIDEBAR_CARD = "#2A2110", "#6E5223", "#F0C773"
+VACATION = "#2F6DA8"                                # stays blue, so it never blends with Personal
 GREEN, AMBER, RED, BLUE, TEAL = "#2E7D5B", "#9A6408", "#B03A2E", "#2F5E9E", "#55AE9C"
 
 # status pills: kind → (background, text)
@@ -22,12 +27,12 @@ PILLS = {"ok":      ("#E2F1EA", "#2B6B4D"),
          "neutral": ("#EEECE7", "#5C6068")}
 
 # One colour per person, in sheet order, so the same person is always the same colour.
-PEOPLE_COLORS = ["#2F6DA8", "#2E8B76", "#C08A3E", "#8A6FB0", "#3F9BC4", "#C0605A", "#6E9B4F",
+PEOPLE_COLORS = ["#2F6DA8", "#2E8B76", "#B5532E", "#8A6FB0", "#3F9BC4", "#C0605A", "#6E9B4F",
                  "#B5698F", "#5D6FB8", "#A0784A", "#3E8E8A", "#9C5B9F", "#7A8F3A", "#C77B30",
                  "#4F7FA0", "#8C5A4A"]
 SHADE, HOLIDAY_BG = "#F2EFE8", "#E6F2EC"          # weekends, holidays on the timeline
 WARN_BG, BAD_BG = "#FBEFD5", "#FBE3E1"
-KIND_COLORS = {"V": ACCENT, "P": "#C08A3E", "S": "#C0605A", "T": TEAL}
+KIND_COLORS = {"V": VACATION, "P": "#C08A3E", "S": "#C0605A", "T": TEAL}
 
 
 def person_color(index):
@@ -40,12 +45,12 @@ STYLESHEET = f"""
     QLabel {{ background: transparent; }}
     QFrame#card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
     QFrame#sidebar {{ background: {SIDEBAR}; }}
-    QFrame#sideCard {{ background: #3C6490; border-radius: 10px; }}
+    QFrame#sideCard {{ background: {SIDEBAR_CARD}; border-radius: 10px; }}
     QFrame#hline {{ background: {DIVIDER}; max-height: 1px; min-height: 1px; border: none; }}
 
     QLineEdit, QSpinBox, QDateTimeEdit {{
         background: #FFFFFF; border: 1px solid #DAD8D2; border-radius: 8px;
-        padding: 7px 10px; selection-background-color: {ACCENT}; selection-color: #FFFFFF;
+        padding: 7px 10px; selection-background-color: {ACCENT}; selection-color: {ON_ACCENT};
     }}
     QLineEdit:focus, QSpinBox:focus, QDateTimeEdit:focus {{ border: 1px solid {ACCENT}; }}
     QLineEdit#search {{ padding-left: 12px; border-radius: 10px; min-width: 240px; }}
@@ -64,30 +69,30 @@ STYLESHEET = f"""
     QPushButton:pressed {{ background: {BORDER}; }}
     QPushButton:disabled {{ color: #B4B2AC; }}
     QPushButton#primary {{
-        background: {ACCENT}; color: #FFFFFF; border: 1px solid {ACCENT}; font-weight: 600;
+        background: {ACCENT}; color: {ON_ACCENT}; border: 1px solid {ACCENT}; font-weight: 600;
     }}
     QPushButton#primary:hover {{ background: {ACCENT_DARK}; border-color: {ACCENT_DARK}; }}
-    QPushButton#primary:disabled {{ background: #A9C2DA; border-color: #A9C2DA; color: #FFFFFF; }}
+    QPushButton#primary:disabled {{ background: #F3DDB0; border-color: #F3DDB0; color: #9C8A66; }}
     QPushButton#danger {{ background: #FBE3E1; color: #A32D2D; border: 1px solid #F3C4BF; }}
     QPushButton#danger:hover {{ background: #F7D3CF; }}
     QPushButton#danger:disabled {{
         background: #F5F3EF; color: #BDB9B2; border: 1px solid {BORDER};
     }}
-    QPushButton#link {{ background: transparent; border: none; color: {ACCENT}; padding: 2px 4px; }}
+    QPushButton#link {{ background: transparent; border: none; color: {ACCENT_TEXT}; padding: 2px 4px; }}
     QPushButton#link:hover {{ text-decoration: underline; }}
     QPushButton#chip {{ border-radius: 15px; padding: 6px 14px; }}
-    QPushButton#chip:checked {{ background: {ACCENT}; color: #FFFFFF; border-color: {ACCENT}; font-weight: 600; }}
+    QPushButton#chip:checked {{ background: {ACCENT}; color: {ON_ACCENT}; border-color: {ACCENT}; font-weight: 600; }}
     QPushButton#nav {{
         text-align: left; color: {SIDEBAR_TEXT}; background: transparent; border: none;
         border-radius: 8px; padding: 9px 12px; font-size: 14px;
     }}
     QPushButton#nav:hover {{ background: {SIDEBAR_HOVER}; }}
-    QPushButton#nav:checked {{ background: {SIDEBAR_ACTIVE}; color: #FFFFFF; font-weight: 600; }}
+    QPushButton#nav:checked {{ background: {SIDEBAR_ACTIVE}; color: {SIDEBAR_TEXT}; font-weight: 600; }}
     QPushButton#update {{
-        background: #2A78D6; color: #FFFFFF; border: none; font-weight: 600;
+        background: {SIDEBAR_TEXT}; color: {BRAND}; border: none; font-weight: 600;
         padding: 6px 10px; border-radius: 7px; font-size: 12px;
     }}
-    QPushButton#update:hover {{ background: #1F63B8; }}
+    QPushButton#update:hover {{ background: #4A3B1E; }}
 
     QTableWidget {{
         background: #FFFFFF; border: none; gridline-color: {DIVIDER};
@@ -109,7 +114,7 @@ STYLESHEET = f"""
 
 
     QCalendarWidget QAbstractItemView:enabled {{
-        background: #FFFFFF; selection-background-color: {ACCENT}; selection-color: #FFFFFF;
+        background: #FFFFFF; selection-background-color: {ACCENT}; selection-color: {ON_ACCENT};
         outline: none; color: {INK};
     }}
     QCalendarWidget QWidget#qt_calendar_navigationbar {{ background: #FFFFFF; }}
@@ -136,7 +141,7 @@ def palette():
                         (QPalette.Text, INK), (QPalette.Button, "#FFFFFF"),
                         (QPalette.ButtonText, INK), (QPalette.ToolTipBase, "#FFFFFF"),
                         (QPalette.ToolTipText, INK), (QPalette.Highlight, ACCENT),
-                        (QPalette.HighlightedText, "#FFFFFF"), (QPalette.PlaceholderText, MUTED),
-                        (QPalette.Link, ACCENT)]:
+                        (QPalette.HighlightedText, ON_ACCENT), (QPalette.PlaceholderText, MUTED),
+                        (QPalette.Link, ACCENT_TEXT)]:
         pal.setColor(role, QColor(color))
     return pal

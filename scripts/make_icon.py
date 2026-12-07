@@ -16,11 +16,11 @@ def draw(size):
 
     bg = QPainterPath()
     bg.addRoundedRect(QRectF(100 * s, 100 * s, 824 * s, 824 * s), 185 * s, 185 * s)
-    p.fillPath(bg, QColor("#33557A"))
+    p.fillPath(bg, QColor("#E8B146"))              # Hunyadi Yellow
 
     # three timeline bars along the bottom, like the Gantt
     p.setPen(Qt.NoPen)
-    for i, (x, w, c) in enumerate(((210, 300, "#55AE9C"), (420, 240, "#E0A84F"), (290, 330, "#A9B6C6"))):
+    for i, (x, w, c) in enumerate(((210, 300, "#55AE9C"), (420, 240, "#2F6DA8"), (290, 330, "#F7F5EF"))):
         p.setBrush(QColor(c))
         p.drawRoundedRect(QRectF(x * s, (700 + i * 58) * s, w * s, 38 * s), 19 * s, 19 * s)
 
@@ -28,7 +28,7 @@ def draw(size):
     cx, cy, r = 512 * s, 410 * s, 230 * s
     p.setBrush(QColor("#F7F5EF"))
     p.drawEllipse(QPointF(cx, cy), r, r)
-    p.setPen(QPen(QColor("#A9B6C6"), 14 * s))
+    p.setPen(QPen(QColor("#E3D6BA"), 14 * s))
     p.setBrush(Qt.NoBrush)
     p.drawEllipse(QPointF(cx, cy), r - 34 * s, r - 34 * s)
     p.setPen(Qt.NoPen)
@@ -44,7 +44,7 @@ def draw(size):
 
     needle(tilt, "#2F6DA8")
     needle(tilt + math.pi, "#C9534A")
-    p.setBrush(QColor("#33557A"))
+    p.setBrush(QColor("#2A2110"))
     p.drawEllipse(QPointF(cx, cy), 22 * s, 22 * s)
     p.end()
     return img

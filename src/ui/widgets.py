@@ -4,11 +4,11 @@ The sidebar, page headers, stat cards and the toast: the frame every page sits i
 
 from PyQt5.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QPixmap
+from PyQt5.QtGui import QPixmap
 
 from app_info import APP_TITLE, APP_VERSION
 from ui.common import Card, asset, small
-from ui.theme import INK, MUTED, SIDEBAR_MUTED, SUBTLE
+from ui.theme import INK, MUTED, SIDEBAR_MUTED, SIDEBAR_TEXT, SUBTLE
 
 NAV = [("timeline", "▤", "Timeline"), ("calendar", "▦", "Calendar"), ("mine", "◉", "My time off")]
 
@@ -37,7 +37,7 @@ class Sidebar(QFrame):
         names = QVBoxLayout()
         names.setSpacing(0)
         name = QLabel(APP_TITLE)
-        name.setStyleSheet("color:#FFFFFF; font-size:17px; font-weight:700;")
+        name.setStyleSheet(f"color:{SIDEBAR_TEXT}; font-size:17px; font-weight:700;")
         tag = QLabel("Team time off")
         tag.setStyleSheet(f"color:{SIDEBAR_MUTED}; font-size:11px;")
         names.addWidget(name)
@@ -69,7 +69,7 @@ class Sidebar(QFrame):
         self.out_list = QLabel("")
         self.out_list.setWordWrap(True)
         self.out_list.setTextFormat(Qt.RichText)
-        self.out_list.setStyleSheet("color:#FFFFFF; font-size:12px;")
+        self.out_list.setStyleSheet(f"color:{SIDEBAR_TEXT}; font-size:12px;")
         ol.addWidget(self.out_list)
         root.addWidget(out)
         root.addStretch(1)
@@ -80,7 +80,7 @@ class Sidebar(QFrame):
         st.setContentsMargins(12, 10, 12, 12)
         st.setSpacing(3)
         self.state_title = QLabel("Connecting…")
-        self.state_title.setStyleSheet("color:#FFFFFF; font-weight:600; font-size:12px;")
+        self.state_title.setStyleSheet(f"color:{SIDEBAR_TEXT}; font-weight:600; font-size:12px;")
         self.state_sub = QLabel("")
         self.state_sub.setWordWrap(True)
         self.state_sub.setStyleSheet(f"color:{SIDEBAR_MUTED}; font-size:11px;")
@@ -112,7 +112,7 @@ class Sidebar(QFrame):
         for name, btn in self.buttons.items():
             btn.setChecked(name == key)
 
-    def set_state(self, text, sub="", color="#FFFFFF"):
+    def set_state(self, text, sub="", color=SIDEBAR_TEXT):
         self.state_title.setText(text)
         self.state_title.setStyleSheet(f"color:{color}; font-weight:600; font-size:12px;")
         self.state_sub.setText(sub)
@@ -124,7 +124,7 @@ class Sidebar(QFrame):
             self.out_list.setText(f"<span style='color:{SIDEBAR_MUTED}'>Everyone's at camp.</span>")
             return
         self.out_list.setText("<br>".join(
-            f"<span style='color:{QColor(c).lighter(160).name()}'>●</span>&nbsp;{_esc(n)} "
+            f"<span style='color:{c}'>●</span>&nbsp;{_esc(n)} "
             f"<span style='color:{SIDEBAR_MUTED}; font-size:11px'>back {_esc(b)}</span>"
             for c, n, b in rows))
 
